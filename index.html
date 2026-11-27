@@ -1302,13 +1302,13 @@ function refreshDetail(first) {
   }
   if (it.notes) body += `<div class="note" style="margin-top:0;white-space:pre-wrap">${esc(it.notes)}</div>`;
   const acts = [];
-  if (it.type === "strength" && !it.done) acts.push(`<button class="btn pink big block" data-act="startWorkout">${ICON.play}Start workout</button>`);
+  const startBtn = it.type === "strength" && !it.done ? `<button class="btn pink big block" data-act="startWorkout">${ICON.play}Start workout</button>` : "";
   acts.push(`<button class="btn ${it.done || it.type === "strength" ? "" : "primary big"} block" data-act="detailDone">${it.done ? "Mark as not done" : "Mark as done"}</button>`);
   acts.push(`<div class="grid2"><button class="btn" data-act="detailEdit">Edit</button><button class="btn danger" data-act="detailDelAsk">${ICON.trash}Delete</button></div><div id="delConfirm"></div>`);
   if (sess) acts.splice(0, 0, `<button class="btn primary block" data-act="cardOpen" data-id="${esc(it.sessionId)}">Summary card</button>`);
   if (sess) acts.push(`<button class="btn ghost block" data-act="detailLogDelAsk">Delete the logged sets only</button><div id="logDelConfirm"></div>`);
   const html = `${sheetHead(esc(it.title || T.label), `${DAYS[it.day]} ${date.getDate()} ${MONTHS[date.getMonth()]}`)}
-    <div class="stack"><div class="row"><span class="dtype" style="--c:${T.c}">${T.code} · ${T.label.toUpperCase()}</span>${it.done ? '<span class="dtype" style="--c:var(--green)">DONE</span>' : ""}</div>${body}${acts.join("")}</div>`;
+    <div class="stack"><div class="row"><span class="dtype" style="--c:${T.c}">${T.code} · ${T.label.toUpperCase()}</span>${it.done ? '<span class="dtype" style="--c:var(--green)">DONE</span>' : ""}</div>${startBtn}${body}${acts.join("")}</div>`;
   if (first) openSheet("detail", html); else { $("#sheetIn").innerHTML = '<div class="grab"></div>' + html; }
   sheetKind = "detail";
 }

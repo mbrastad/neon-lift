@@ -674,7 +674,7 @@ const Store = {
 const PEND_KEY = "neonlift-pending-v1", OWNER_KEY = "neonlift-owner-v1";
 const SUPA_CFG = (!IN_CLAUDE && window.NL_SUPABASE && window.NL_SUPABASE.url && window.NL_SUPABASE.key && window.supabase) ? window.NL_SUPABASE : null;
 const Sync = {
-  sb: null, user: null, state: "signedout", pend: {}, gen: 0, busy: false, retryT: null, chan: null,
+  sb: null, user: null, acct: null, lastError: "", state: "signedout", pend: {}, gen: 0, busy: false, retryT: null, chan: null,
   lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
   lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { } },
   savePend() { this.lsSet(PEND_KEY, JSON.stringify(this.pend)); },
@@ -684,48 +684,58 @@ const Sync = {
     catch (e) { this.state = "error"; onData(); return; }
     this.sb.auth.onAuthStateChange((ev, session) => {
       const u = session && session.user;
-      if (u && (!this.user || this.user.id !== u.id)) setTimeout(() => this.begin(u), 0);
-      else if (!u && this.user) { this.end(); }
+      if (u && (!this.acct || this.acct.id !== u.id)) setTimeout(() => this.begin(u), 0);
+      else if (!u && this.acct) { this.end(); }
     });
     try { const { data } = await this.sb.auth.getSession(); if (data && data.session) await this.begin(data.session.user); else onData(); }
     catch (e) { onData(); }
-    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && this.user) this.pull(); });
-    window.addEventListener("online", () => { if (this.user) this.pull(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") this.retry(); });
+    window.addEventListener("online", () => this.retry());
   },
-  async begin(user) {
+  retry() { if (this.user) this.pull(); else if (this.acct && !this.linking) this.begin(this.acct, true); },
+  async begin(user, again) {
     if (this.user && this.user.id === user.id) return;
-    this.user = user; this.state = "syncing"; onData();
+    if (this.linking && !again) return;
+    this.acct = user; this.linking = true; this.state = "syncing"; this.lastError = ""; onData();
+    // Fetch the account's data first; the device only counts as linked once that worked.
+    const remote = await this.fetchAll();
+    this.linking = false;
+    if (!remote || !this.acct || this.acct.id !== user.id) { onData(); return; }
     const owner = this.lsGet(OWNER_KEY);
     if (owner && owner !== user.id) { Store.docs = {}; this.pend = {}; this.savePend(); Store.saveLocal(); }
+    this.user = user;
     if (owner !== user.id) {
       // First time this device links to this account: merge what's on the device into the account.
-      const local = clone(Store.docs), ok = await this.pull(true);
-      if (!ok) { this.user = null; this.state = "error"; onData(); return; }
-      this.pend = {}; this.savePend();
+      const local = clone(Store.docs);
+      Store.docs = remote; this.pend = {}; this.savePend(); Store.saveLocal();
       importDocs(local);
       this.lsSet(OWNER_KEY, user.id);
-      this.flush();
-    } else await this.pull();
+      this.state = "ok"; onData(); this.flush();
+    } else this.apply(remote);
     this.listen();
   },
   end() {
-    this.user = null; this.state = "signedout";
+    this.user = null; this.acct = null; this.linking = false; this.lastError = ""; this.state = "signedout";
     if (this.chan) { try { this.sb.removeChannel(this.chan); } catch (e) { } this.chan = null; }
     onData();
   },
-  async pull(replace) {
-    if (!this.user) return false;
+  async fetchAll() {
     try {
       const { data, error } = await this.sb.from("docs").select("id,data");
       if (error) throw error;
-      const d = {};
-      (data || []).forEach(r => { d[r.id] = r.data; });
-      if (!replace) for (const id in this.pend) { if (id in Store.docs) d[id] = Store.docs[id]; else delete d[id]; }
-      Store.docs = d; Store.saveLocal();
-      this.state = Object.keys(this.pend).length ? "syncing" : "ok"; onData();
-      if (!replace) this.flush();
-      return true;
-    } catch (e) { this.fail(e); return false; }
+      const d = {}; (data || []).forEach(r => { d[r.id] = r.data; }); return d;
+    } catch (e) { this.fail(e); return null; }
+  },
+  apply(d) {
+    for (const id in this.pend) { if (id in Store.docs) d[id] = Store.docs[id]; else delete d[id]; }
+    Store.docs = d; Store.saveLocal(); this.lastError = "";
+    this.state = Object.keys(this.pend).length ? "syncing" : "ok"; onData();
+    this.flush();
+  },
+  async pull() {
+    if (!this.user) return false;
+    const d = await this.fetchAll(); if (!d || !this.user) return false;
+    this.apply(d); return true;
   },
   mark(id) { this.pend[id] = ++this.gen; this.savePend(); if (this.user) { this.state = "syncing"; renderSync(); this.flush(); } },
   async flush() {
@@ -741,14 +751,17 @@ const Sync = {
         if (this.pend[id] === g) { delete this.pend[id]; this.savePend(); }
         if (!this.user) break;
       }
-      if (this.user) { this.state = "ok"; renderSync(); }
+      if (this.user) { this.state = "ok"; this.lastError = ""; renderSync(); }
     } catch (e) { this.fail(e); }
     this.busy = false;
   },
   fail(e) {
-    const msg = String((e && (e.message || e.code)) || "");
-    this.state = /jwt|auth|401|403|permission/i.test(msg) ? "error" : "offline"; renderSync();
-    clearTimeout(this.retryT); this.retryT = setTimeout(() => { if (this.user) this.pull(); }, 20000);
+    const msg = String((e && (e.message || e.code)) || e || "Unknown error");
+    const net = /failed to fetch|network|load failed|timeout/i.test(msg);
+    this.state = net ? "offline" : "error";
+    this.lastError = net ? "Can't reach the sync server. Check your connection." : msg + (e && e.code ? " (" + e.code + ")" : "") + (e && e.hint ? " " + e.hint : "");
+    renderSync(); if (sheetKind === "settings") openSettings();
+    clearTimeout(this.retryT); this.retryT = setTimeout(() => this.retry(), net ? 20000 : 60000);
   },
   listen() {
     if (this.chan || !this.user) return;
@@ -861,7 +874,7 @@ function renderSync() {
   if (Store.mode === "cloud" && !Store.stale && Store.confirmed) { el.classList.add("ok"); sp.textContent = "Synced"; }
   else if (Store.mode === "cloud") { el.classList.add("warn"); sp.textContent = Store.ready ? "Offline" : "Loading"; }
   else if (Store.mode === "supa") {
-    const st = Sync.user ? Sync.state : "signedout";
+    const st = Sync.acct ? Sync.state : "signedout";
     el.classList.add(st === "ok" ? "ok" : "warn");
     sp.textContent = st === "ok" ? "Synced" : st === "syncing" ? "Syncing" : st === "offline" ? "Offline" : st === "error" ? "Sync error" : "Sign in";
   }
@@ -902,7 +915,8 @@ function resumeBanner() {
   return `<div class="banner"><div class="grow"><b>${esc(a.title)} in progress</b><span>${n} sets logged · started ${esc(shortDate(a.startedAt))}</span></div><button class="btn pink" data-act="resume">${ICON.play}Resume</button></div>`;
 }
 function storageNote() {
-  if (Store.mode === "supa" && !Sync.user) return `<div class="note">Your workouts are saved on this phone. <a href="#" data-act="settings" style="color:var(--cyan);font-weight:700">Sign in</a> to sync them between your devices.</div>`;
+  if (Store.mode === "supa" && Sync.acct && Sync.state === "error") return `<div class="note" style="border-color:var(--danger)">Sync isn't working: ${esc(Sync.lastError)} <a href="#" data-act="settings" style="color:var(--cyan);font-weight:700">Details</a></div>`;
+  if (Store.mode === "supa" && !Sync.acct) return `<div class="note">Your workouts are saved on this phone. <a href="#" data-act="settings" style="color:var(--cyan);font-weight:700">Sign in</a> to sync them between your devices.</div>`;
   if (Store.mode === "local" && IN_CLAUDE) return `<div class="note">Your workouts are saved on this device only right now. Open this app from your Claude account to sync between phone and computer.</div>`;
   if (Store.mode === "error") return `<div class="note">Syncing stopped. Reload the page to reconnect; changes made now may not be saved.</div>`;
   if (Store.stale) return `<div class="note">Can't reach your saved data yet. What you see may be out of date.</div>`;
@@ -1244,7 +1258,11 @@ function refreshDetail(first) {
 }
 
 function accountBlock() {
-  if (Sync.user) return `<div class="toggle"><div><b>Sync is on</b><div class="muted" style="font-size:13px;word-break:break-all">${esc(Sync.user.email || "Signed in")}</div></div><button class="btn sm" data-act="signOut">Sign out</button></div>`;
+  if (Sync.acct) {
+    const st = Sync.state, title = st === "ok" ? "Sync is on" : st === "syncing" ? "Syncing…" : st === "offline" ? "Offline, will sync later" : "Sync isn't working";
+    return `<div class="toggle"><div><b>${title}</b><div class="muted" style="font-size:13px;word-break:break-all">Signed in as ${esc(Sync.acct.email || "you")}</div></div><button class="btn sm" data-act="signOut">Sign out</button></div>
+      ${Sync.lastError ? `<div class="note" style="margin-top:0;border-color:var(--danger);word-break:break-word"><b>Error:</b> ${esc(Sync.lastError)}</div><button class="btn block" data-act="syncRetry">Try again</button>` : ""}`;
+  }
   return `<form class="stack" id="authForm" style="gap:8px" onsubmit="return false">
     <b>Sync between devices</b>
     <input class="inp" id="authEmail" type="email" autocomplete="username" placeholder="Email" enterkeyhint="next">
@@ -1988,6 +2006,7 @@ const A = {
   },
   signIn: (d, b) => doAuth(false, b),
   signUp: (d, b) => doAuth(true, b),
+  syncRetry: () => { Sync.lastError = ""; Sync.retry(); },
   signOut: async () => { await Sync.signOut(); if (sheetKind === "settings") openSettings(); toast("Signed out. Your data stays on this phone."); },
   exportData: async () => {
     const docs = clone(Store.docs);
@@ -2086,7 +2105,7 @@ async function doAuth(create, btn) {
   if (btn) btn.disabled = false;
   if (r === "confirm") { if (msg) msg.textContent = "Check your email and tap the confirm link, then come back and sign in."; return; }
   if (r) { if (msg) msg.textContent = r; return; }
-  toast("Signed in. Syncing your workouts"); if (sheetKind === "settings") openSettings();
+  if (msg) msg.textContent = "Signed in. Loading your data…";
 }
 function importDocs(src) {
   let n = 0;

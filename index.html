@@ -1497,7 +1497,7 @@ function finishAsk() {
   $("#finishBox").innerHTML = `<div class="inline-confirm"><b style="font-family:var(--f-display);font-size:18px">Finish workout?</b>
     <span class="muted">${n} sets ticked off.${left ? ` ${left} sets${skipped ? " (" + skipped + " exercise" + (skipped > 1 ? "s" : "") + ")" : ""} weren't done. That's fine: only ticked sets are saved.` : ""}${n ? "" : " Nothing is logged, but the workout is marked as done in your plan."}</span>
     <button class="btn primary big block" data-act="liveFinish">${n ? "Save workout" : "Mark as done"}</button>
-    <div class="grid2"><button class="btn" data-act="liveKeep">Keep going</button><button class="btn danger" data-act="liveDiscardAsk">Discard</button></div><div id="discardBox"></div></div>`;
+    <div id="discardBox"><div class="grid2"><button class="btn" data-act="liveKeep">Keep going</button><button class="btn danger" data-act="liveDiscardAsk">Discard</button></div></div></div>`;
   $("#finishBox").scrollIntoView({ behavior: "smooth", block: "end" });
 }
 function finishLive() {
@@ -2040,7 +2040,7 @@ const A = {
   liveMin: () => minimiseLive(),
   liveFinishAsk: () => finishAsk(),
   liveKeep: () => { $("#finishBox").innerHTML = ""; },
-  liveDiscardAsk: () => { $("#discardBox").innerHTML = `<div class="inline-confirm"><span>Discard this workout? Nothing from it will be saved.</span><div class="grid2"><button class="btn" data-act="liveKeep">Keep it</button><button class="btn danger" data-act="liveDiscard">Discard</button></div></div>`; },
+  liveDiscardAsk: () => { const box = $("#discardBox"); box.innerHTML = `<div class="inline-confirm"><span>Discard this workout? Nothing from it will be saved.</span><div class="grid2"><button class="btn" data-act="liveKeep">Keep it</button><button class="btn danger" data-act="liveDiscard">Yes, discard</button></div></div>`; haptic(false); requestAnimationFrame(() => box.scrollIntoView({ block: "nearest", behavior: "smooth" })); },
   liveDiscard: () => { Store.del("active"); stopLive(); renderView(); toast("Workout discarded"); },
   liveFinish: () => finishLive(),
   liveAddEx: () => openPicker(names => addLiveExercises(names)),

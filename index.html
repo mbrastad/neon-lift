@@ -434,6 +434,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .tpl .exl li b{flex:1}
 .lex .h .exth{width:40px;height:40px}
 body.dm-ex .lex .h .exth{width:30px;height:30px}
+/* phones held sideways: ask to turn back (iPhone ignores the manifest's portrait lock) */
+.rotate{display:none}
+@media (orientation:landscape) and (max-height:500px) and (hover:none){
+  html:not(.free-rotate) .rotate{display:flex;position:fixed;inset:0;z-index:200;background:var(--bg);flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:24px}
+  .rotate svg{width:64px;height:64px;color:var(--cyan);filter:drop-shadow(0 0 10px rgba(var(--cyan-rgb),.6));animation:rotph 2.2s ease-in-out infinite}
+  .rotate b{font-family:var(--f-display);font-size:22px;letter-spacing:.04em;text-transform:uppercase}
+  .rotate span{color:var(--muted);font-size:14px}
+}
+@keyframes rotph{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.rotate svg{animation:none}}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -459,6 +469,7 @@ body.dm-ex .lex .h .exth{width:30px;height:30px}
 </head>
 <body>
 
+<div class="rotate" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg><b>Turn your phone upright</b><span>Neon Lift works in portrait</span></div>
 <div class="app">
   <header class="top">
     <div class="brand"><span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" style="color:var(--bg)" stroke-width="2.6" stroke-linecap="round"><path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/></svg></span><span>Neon<em>Lift</em></span></div>
@@ -826,7 +837,7 @@ const Sync = {
 };
 
 /* ---------- data access ---------- */
-const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true }, Store.raw("settings") || {});
+const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true }, Store.raw("settings") || {});
 const templates = () => (Store.raw("templates") || { list: [] }).list || [];
 function saveTemplates(list) { Store.put("templates", { list }); }
 function weekDoc(mon) { return Store.get(weekId(mon)) || { items: [] }; }
@@ -900,6 +911,7 @@ const ui = { tab: "plan", mon: mondayOf(new Date()), progEx: null, progMetric: "
 let sheetKind = null;
 
 function onData() {
+  applyOrientation();
   { const t = (Store.raw("settings") || {}).theme; if (t && t !== document.documentElement.dataset.theme && !(t === "neon" && !document.documentElement.dataset.theme)) applyTheme(t); }
   renderSync();
   if (!Store.ready) return;
@@ -1318,6 +1330,7 @@ function openSettings() {
       <div class="toggle"><div><b>Default rest</b><div class="muted" style="font-size:13px">Used for new exercises</div></div><div class="stepper"><button class="tiny" data-act="restDef" data-s="-15" aria-label="Less">−</button><b id="restDefV">${mmss(s.rest)}</b><button class="tiny" data-act="restDef" data-s="15" aria-label="More">+</button></div></div>
       <div class="stack" style="gap:8px"><b>Theme</b><div class="themes">${[0, 1].map(L => `<div class="grp">${L ? "Light" : "Dark"}</div>` + THEME_LIST.filter(x => !!x[5] === !!L).map(([k, n, bg, a1, a2]) => `<button data-act="setTheme" data-t="${k}" class="${(s.theme || "neon") === k ? "on" : ""}"><span class="sw2" style="background:linear-gradient(135deg,${bg} 0 45%,${a1} 45% 72%,${a2} 72%)"></span>${n}</button>`).join("")).join("")}</div></div>
       <button class="toggle" data-act="setFlag" data-k="exImages" style="text-align:left"><div><b>Exercise images</b><div class="muted" style="font-size:13px">A small figure next to each exercise showing the muscle it trains</div></div><span class="sw${s.exImages !== false ? " on" : ""}"></span></button>
+      <button class="toggle" data-act="setFlag" data-k="portrait" style="text-align:left"><div><b>Keep the app upright</b><div class="muted" style="font-size:13px">Stays in portrait when you turn your phone sideways</div></div><span class="sw${s.portrait !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="haptics" style="text-align:left"><div><b>Haptic feedback on taps</b><div class="muted" style="font-size:13px">A small buzz when you press buttons</div></div><span class="sw${s.haptics ? " on" : ""}"></span></button>
@@ -1782,6 +1795,12 @@ const THEME_LIST = [["neon", "Neon Night", "#07080F", "#2EE6FF", "#FF3DA8"], ["f
   ["sakura", "Sakura", "#FFF6F8", "#E8457C", "#A855C8", 1], ["mint", "Mint", "#F5FBF8", "#0E9F6E", "#1F8FB8", 1], ["sand", "Sand", "#F7F1E8", "#C2562F", "#8A6A3B", 1],
   ["lavender", "Lavender", "#F7F4FC", "#7B4DFF", "#D14DB8", 1], ["paper", "Paper", "#FFFFFF", "#111111", "#9A9A9A", 1]];
 const THEME_KEY = "neonlift-theme";
+function applyOrientation() {
+  const on = settings().portrait !== false;
+  document.documentElement.classList.toggle("free-rotate", !on);
+  if (IN_CLAUDE) return;
+  try { if (screen.orientation) { if (on && screen.orientation.lock) screen.orientation.lock("portrait").catch(() => { }); else if (!on && screen.orientation.unlock) screen.orientation.unlock(); } } catch (e) { }
+}
 function applyTheme(t) {
   if (!THEME_LIST.some(x => x[0] === t)) t = "neon";
   if (t === "neon") document.documentElement.removeAttribute("data-theme"); else document.documentElement.dataset.theme = t;
@@ -2213,7 +2232,7 @@ const A = {
   restSkip: () => { if (!live) return; live.rest = null; saveLive(); tickLive(); },
   restDef: d => { const s = settings(); s.rest = Math.max(15, Math.min(600, s.rest + (+d.s))); Store.put("settings", s); $("#restDefV").textContent = mmss(s.rest); },
   setTheme: d => { const s = settings(); s.theme = d.t; Store.put("settings", s); applyTheme(d.t); document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.t === d.t)); },
-  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { renderView(); if (live) renderLive(); } },
+  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); },
   testAlert: () => { ensureAudio(); restAlert(); },
   progEx: d => { ui.progEx = d.name; renderView(); },
   progMetric: d => { ui.progMetric = d.m; renderView(); },

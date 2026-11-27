@@ -191,8 +191,12 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 .live{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
 .live[hidden]{display:none!important}
 .live .lh{flex:none;max-width:600px;width:100%;margin:0 auto;padding-block:12px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line)}
-.live .lh .grow b{display:block;font-family:var(--f-display);font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.live .lh .clock{font-family:var(--f-mono);font-size:13px;color:var(--cyan)}
+.live .lh .grow{min-width:0;text-align:center}
+.live .lh .grow b{display:block;font-family:var(--f-display);font-size:13px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live .lh .clock{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:30px;font-weight:700;line-height:1.1;color:var(--cyan);text-shadow:0 0 16px rgba(46,230,255,.55);font-variant-numeric:tabular-nums;letter-spacing:.02em}
+.live .lh .clock::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--pink);box-shadow:0 0 10px var(--pink);animation:recdot 1.6s ease-in-out infinite}
+@keyframes recdot{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.live .lh .clock::before{animation:none}}
 .live .lb{flex:1;overflow:auto;overscroll-behavior:contain}
 .live .lb .in{max-width:600px;margin:0 auto;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
 .lex{border-radius:var(--r);background:var(--panel);border:1px solid var(--line);padding:12px}
@@ -445,7 +449,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 <section class="live" id="live" hidden>
   <div class="lh">
     <button class="iconbtn" data-act="liveMin" aria-label="Minimise workout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
-    <div class="grow"><b id="liveTitle">Workout</b><span class="clock" id="liveClock">00:00</span></div>
+    <div class="grow"><b id="liveTitle">Workout</b><span class="clock" id="liveClock" role="timer" aria-label="Workout time">00:00</span></div>
     <button class="btn pink sm" data-act="liveFinishAsk">Finish</button>
   </div>
   <div class="lb" id="liveBody"><div class="in" id="liveIn"></div></div>
@@ -914,7 +918,7 @@ function resumeBanner() {
   const a = live || Store.raw("active");
   if (!a || (live && !$("#live").hidden)) return "";
   const n = (a.exercises || []).reduce((x, e) => x + (e.sets || []).filter(s => s.done).length, 0);
-  return `<div class="banner"><div class="grow"><b>${esc(a.title)} in progress</b><span>${n} sets logged · started ${esc(shortDate(a.startedAt))}</span></div><button class="btn pink" data-act="resume">${ICON.play}Resume</button></div>`;
+  return `<div class="banner"><div class="grow"><b>${esc(a.title)} in progress</b><span><b class="bclock" data-start="${+a.startedAt}" style="display:inline;color:var(--cyan);font-family:var(--f-mono)">${dur(Date.now() - a.startedAt)}</b> · ${n} sets logged</span></div><button class="btn pink" data-act="resume">${ICON.play}Resume</button></div>`;
 }
 function storageNote() {
   if (Store.mode === "supa" && Sync.acct && Sync.state === "error") return `<div class="note" style="border-color:var(--danger)">Sync isn't working: ${esc(Sync.lastError)} <a href="#" data-act="settings" style="color:var(--cyan);font-weight:700">Details</a></div>`;
@@ -1444,6 +1448,7 @@ function renderRestbar() {
 function tickLive() {
   if (!live) return;
   $("#liveClock").textContent = dur(Date.now() - live.startedAt);
+  document.querySelectorAll(".bclock").forEach(b => { b.textContent = dur(Date.now() - +b.dataset.start); });
   const bar = $("#restbar"), rr = $("#restRow");
   rr.hidden = !live.rest;
   bar.hidden = !live.rest && $("#rpeRow").hidden;

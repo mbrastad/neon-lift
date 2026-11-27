@@ -11,8 +11,9 @@ drop policy if exists "own docs" on public.docs;
 create policy "own docs" on public.docs for all to authenticated
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 -- Let signed-in users reach the table through the API (newer projects don't grant this automatically).
-grant usage on schema public to authenticated;
-grant select, insert, update, delete on public.docs to authenticated;
+grant usage on schema public to anon, authenticated;
+grant select, insert, update, delete on public.docs to anon, authenticated;
+-- (anon can still see nothing: the policy above only matches signed-in users.)
 -- Live updates between devices.
 do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'docs') then

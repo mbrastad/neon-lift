@@ -721,6 +721,7 @@ const Sync = {
   },
   async fetchAll() {
     try {
+      try { const { data } = await this.sb.auth.getSession(); const t = data && data.session && data.session.access_token; this.tokRole = t ? (JSON.parse(atob(t.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role || "?") : "none"; } catch (x) { this.tokRole = "?"; }
       const { data, error } = await this.sb.from("docs").select("id,data");
       if (error) throw error;
       const d = {}; (data || []).forEach(r => { d[r.id] = r.data; }); return d;
@@ -759,7 +760,7 @@ const Sync = {
     const msg = String((e && (e.message || e.code)) || e || "Unknown error");
     const net = /failed to fetch|network|load failed|timeout/i.test(msg);
     this.state = net ? "offline" : "error";
-    this.lastError = net ? "Can't reach the sync server. Check your connection." : msg + (e && e.code ? " (" + e.code + ")" : "") + (e && e.hint ? " " + e.hint : "");
+    this.lastError = net ? "Can't reach the sync server. Check your connection." : msg + (e && e.code ? " (" + e.code + ")" : "") + (e && e.hint ? " " + e.hint : "") + (this.tokRole ? " [token: " + this.tokRole + "]" : "");
     renderSync(); if (sheetKind === "settings") openSettings();
     clearTimeout(this.retryT); this.retryT = setTimeout(() => this.retry(), net ? 20000 : 60000);
   },

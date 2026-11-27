@@ -424,6 +424,16 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 .lib p{margin:6px 0 10px;font-size:13.5px;color:var(--muted)}
 .lib .exnames{font-size:13px;color:var(--fg);margin-bottom:12px;line-height:1.6}
 
+/* exercise thumbnails */
+.exth{flex:none;width:44px;height:44px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);display:grid;place-items:center;overflow:hidden}
+.exth svg{width:42px;height:42px;filter:drop-shadow(0 0 4px rgba(var(--cyan-rgb),.5))}
+.tpl .exl li{align-items:center}
+.exd .e .h{align-items:center;gap:10px}.exd .e .h b{flex:1;min-width:0}
+.tpl .exl li .exth{width:34px;height:34px;border-radius:9px}
+.tpl .exl li .exth svg{width:32px;height:32px}
+.tpl .exl li b{flex:1}
+.lex .h .exth{width:40px;height:40px}
+body.dm-ex .lex .h .exth{width:30px;height:30px}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -435,7 +445,7 @@ input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-
 :root[data-theme="lavender"] body::after{opacity:.5}
 :root[data-theme="paper"]{color-scheme:light;--bg:#FFFFFF;--bg2:#F4F4F4;--panel:#FFFFFF;--panel2:#F7F7F7;--line:#E2E2E2;--line2:#CFCFCF;--fg:#111111;--muted:#5E5E5E;--dim:#9A9A9A;--cyan:#111111;--pink:#555555;--green:#1E8E4E;--amber:#B87400;--danger:#C62828;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:17,17,17;--pink-rgb:85,85,85;--bg-rgb:255,255,255;--green-rgb:30,142,78;--amber-rgb:184,116,0;--panel-rgb:255,255,255}
 :root[data-theme="paper"] body::after{opacity:.5}
-:root[data-theme="paper"] *{text-shadow:none!important}:root[data-theme="paper"] .btn,:root[data-theme="paper"] .brand .mark,:root[data-theme="paper"] .iconbtn{box-shadow:none!important}:root[data-theme="paper"] body::after{display:none}:root[data-theme="paper"] .brand .mark{background:#111}:root[data-theme="paper"] .live .lh .clock::before{background:#111;box-shadow:none}
+:root[data-theme="paper"] *{text-shadow:none!important}:root[data-theme="paper"] .exth svg{filter:none}:root[data-theme="paper"] .btn,:root[data-theme="paper"] .brand .mark,:root[data-theme="paper"] .iconbtn{box-shadow:none!important}:root[data-theme="paper"] body::after{display:none}:root[data-theme="paper"] .brand .mark{background:#111}:root[data-theme="paper"] .live .lh .clock::before{background:#111;box-shadow:none}
 .themes .grp{grid-column:1/-1;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:4px}
 :root[data-theme="frost"]{color-scheme:light;--bg:#F3F6FB;--bg2:#E8EEF7;--panel:#FFFFFF;--panel2:#EEF3FA;--line:#D3DCEA;--line2:#B9C6DB;--fg:#0B1430;--muted:#53607D;--dim:#8A94AD;--cyan:#0A7CFF;--pink:#6B4DFF;--green:#00A862;--amber:#D98200;--danger:#E0314A;--cyan-rgb:10,124,255;--pink-rgb:107,77,255;--bg-rgb:243,246,251;--green-rgb:0,168,98;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="toxic"]{color-scheme:dark;--bg:#050705;--bg2:#0A100A;--panel:#101810;--panel2:#152115;--line:#213321;--line2:#2D462D;--fg:#EEFFE9;--muted:#8FB08A;--dim:#5E7B5A;--cyan:#B4FF1F;--pink:#F2FF3D;--green:#3DFF9A;--amber:#FFB23D;--danger:#FF5468;--cyan-rgb:180,255,31;--pink-rgb:242,255,61;--bg-rgb:5,7,5;--green-rgb:61,255,154;--amber-rgb:255,178,61;--panel-rgb:16,24,16}
@@ -816,7 +826,7 @@ const Sync = {
 };
 
 /* ---------- data access ---------- */
-const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon" }, Store.raw("settings") || {});
+const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true }, Store.raw("settings") || {});
 const templates = () => (Store.raw("templates") || { list: [] }).list || [];
 function saveTemplates(list) { Store.put("templates", { list }); }
 function weekDoc(mon) { return Store.get(weekId(mon)) || { items: [] }; }
@@ -1004,7 +1014,7 @@ function woCard(it) {
 function exListHTML(ex) {
   return ex.map((e, i) => {
     const inSS = e.ss && ((ex[i - 1] && ex[i - 1].ss === e.ss) || (ex[i + 1] && ex[i + 1].ss === e.ss));
-    return `<li><b>${inSS ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span class="mono">${esc(exSummary(e))}</span></li>`;
+    return `<li>${exThumb(e.name)}<b>${inSS ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span class="mono">${esc(exSummary(e))}</span></li>`;
   }).join("");
 }
 function viewTemplates() {
@@ -1260,12 +1270,12 @@ function refreshDetail(first) {
   let body = "";
   if (sess) {
     body += `<div class="kv"><div><b>${dur(sess.endedAt - sess.startedAt)}</b><span>Time</span></div><div><b>${sessSets(sess)}</b><span>Working sets</span></div><div><b>${Math.round(sessVolume(sess)).toLocaleString("en")}</b><span>kg volume</span></div></div>
-    <span class="eyebrow">Logged</span><div class="exd">${ssTagged(sess.exercises || []).map(({ e, ss }) => `<div class="e"><div class="h"><b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span>${(e.sets || []).filter(isWork).length} sets</span></div>${pills(e.sets || [])}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}</div>`).join("")}</div>
+    <span class="eyebrow">Logged</span><div class="exd">${ssTagged(sess.exercises || []).map(({ e, ss }) => `<div class="e"><div class="h">${exThumb(e.name)}<b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span>${(e.sets || []).filter(isWork).length} sets</span></div>${pills(e.sets || [])}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}</div>`).join("")}</div>
     ${sess.note ? `<div class="note" style="margin-top:0;white-space:pre-wrap">${esc(sess.note)}</div>` : ""}`;
   } else if (it.type === "strength") {
     body += (it.exercises || []).length ? `<span class="eyebrow">Plan</span><div class="exd">${ssTagged(it.exercises).map(({ e, ss }) => {
       const last = lastSetsFor(e.name);
-      return `<div class="e"><div class="h"><b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name || "Exercise")}</b><span>rest ${mmss(e.rest ?? settings().rest)}</span></div>${pills(exSets(e))}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}<div class="last">${last ? "Last time (" + esc(shortDate(last.at)) + "): " + esc(setsStr(last.sets)) : "No previous log"}</div></div>`;
+      return `<div class="e"><div class="h">${exThumb(e.name)}<b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name || "Exercise")}</b><span>rest ${mmss(e.rest ?? settings().rest)}</span></div>${pills(exSets(e))}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}<div class="last">${last ? "Last time (" + esc(shortDate(last.at)) + "): " + esc(setsStr(last.sets)) : "No previous log"}</div></div>`;
     }).join("")}</div>` : `<div class="empty">No exercises yet. Tap Edit to add some, or start and add them as you go.</div>`;
   } else {
     const kv = [];
@@ -1307,6 +1317,7 @@ function openSettings() {
     <div class="stack">
       <div class="toggle"><div><b>Default rest</b><div class="muted" style="font-size:13px">Used for new exercises</div></div><div class="stepper"><button class="tiny" data-act="restDef" data-s="-15" aria-label="Less">−</button><b id="restDefV">${mmss(s.rest)}</b><button class="tiny" data-act="restDef" data-s="15" aria-label="More">+</button></div></div>
       <div class="stack" style="gap:8px"><b>Theme</b><div class="themes">${[0, 1].map(L => `<div class="grp">${L ? "Light" : "Dark"}</div>` + THEME_LIST.filter(x => !!x[5] === !!L).map(([k, n, bg, a1, a2]) => `<button data-act="setTheme" data-t="${k}" class="${(s.theme || "neon") === k ? "on" : ""}"><span class="sw2" style="background:linear-gradient(135deg,${bg} 0 45%,${a1} 45% 72%,${a2} 72%)"></span>${n}</button>`).join("")).join("")}</div></div>
+      <button class="toggle" data-act="setFlag" data-k="exImages" style="text-align:left"><div><b>Exercise images</b><div class="muted" style="font-size:13px">A small figure next to each exercise showing the muscle it trains</div></div><span class="sw${s.exImages !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="haptics" style="text-align:left"><div><b>Haptic feedback on taps</b><div class="muted" style="font-size:13px">A small buzz when you press buttons</div></div><span class="sw${s.haptics ? " on" : ""}"></span></button>
@@ -1348,7 +1359,7 @@ function renderPickerList() {
   const selSet = new Set(picker.sel.map(key));
   const exact = q && pickerItems().some(x => key(x.name) === q);
   const custom = q && !exact ? `<button class="pk${selSet.has(q) ? " on" : ""}" data-act="pkCustom"><span class="grow"><b>Add “${esc(picker.q.trim())}”</b><span>New exercise of your own</span></span><span class="chk">${ICON.check}</span></button>` : "";
-  $("#pkList").innerHTML = `${custom}<div class="pkcount">${list.length} exercises${picker.sel.length ? " · " + picker.sel.length + " selected" : ""}</div>` + list.map(x => `<button class="pk${selSet.has(key(x.name)) ? " on" : ""}" data-act="pkToggle" data-name="${esc(x.name)}"><span class="grow"><b>${esc(x.name)}</b><span>${esc(x.m)}${x.mine ? "" : " · " + EQ[x.eq]}</span></span><span class="chk">${ICON.check}</span></button>`).join("");
+  $("#pkList").innerHTML = `${custom}<div class="pkcount">${list.length} exercises${picker.sel.length ? " · " + picker.sel.length + " selected" : ""}</div>` + list.map(x => `<button class="pk${selSet.has(key(x.name)) ? " on" : ""}" data-act="pkToggle" data-name="${esc(x.name)}">${exThumb(x.name)}<span class="grow"><b>${esc(x.name)}</b><span>${esc(x.m)}${x.mine ? "" : " · " + EQ[x.eq]}</span></span><span class="chk">${ICON.check}</span></button>`).join("");
   const b = $("#pkAdd"); b.disabled = !picker.sel.length; b.textContent = picker.sel.length ? `Add ${picker.sel.length} exercise${picker.sel.length > 1 ? "s" : ""}` : "Select exercises";
 }
 function pkToggleName(name) {
@@ -1441,7 +1452,7 @@ function renderLive() {
     }).join("");
     const hints = [e.tnote ? "Note: " + e.tnote : "", e.lastNote ? "Last time: " + e.lastNote : ""].filter(Boolean);
     html += `<div class="lex${ei === live.cur && !fin ? " cur" : ""}${fin ? " fin" : ""}" data-e="${ei}">
-      <div class="h">${GRIP}<div class="grow"><b>${esc(e.name)}</b><span>${doneN}/${work.length} sets · rest ${mmss(e.rest)}</span></div>
+      <div class="h">${GRIP}${exThumb(e.name)}<div class="grow"><b>${esc(e.name)}</b><span>${doneN}/${work.length} sets · rest ${mmss(e.rest)}</span></div>
       <button class="tiny" data-act="exRest" data-e="${ei}" data-s="-15" aria-label="Less rest">−</button><button class="tiny" data-act="exRest" data-e="${ei}" data-s="15" aria-label="More rest">+</button></div>
       ${hints.length ? `<div class="hint" style="margin:-2px 0 8px">${hints.map(esc).join("<br>")}</div>` : ""}
       <div class="sets"><span class="hd">Set</span><span class="hd">Last</span><span class="hd">kg</span><span class="hd">Reps</span><span class="hd"></span>${rows}</div>
@@ -1660,6 +1671,31 @@ const MUSCLE_SHAPES = {
     ["Calves", [[61, 250], [57, 264], [58, 282], [63, 292], [68, 286], [72, 268], [70, 252]]],
   ],
 };
+const THUMB_VIEW = { Chest: ["f", "14 44 132 132"], Shoulders: ["f", "10 40 140 140"], Biceps: ["f", "12 52 136 136"], Forearms: ["f", "6 88 148 148"], Core: ["f", "22 70 116 116"],
+  Quads: ["f", "14 150 132 132"], Calves: ["b", "18 214 124 124"], Back: ["b", "10 34 140 140"], Triceps: ["b", "12 50 136 136"], Hamstrings: ["b", "14 160 132 132"], Glutes: ["b", "14 120 132 132"],
+  "Full body": ["f", "-10 22 180 180"], none: ["f", "-10 22 180 180"] };
+let thumbsReady = false;
+function ensureThumbDefs() {
+  if (thumbsReady) return; thumbsReady = true;
+  const fig = (view, hi) => {
+    const on = m => hi === "Full body" || m === hi;
+    const st = m => `style="fill:${on(m) ? "var(--cyan)" : "var(--line2)"}"`;
+    let g = `<path d="${BODY_OUTLINE}" style="fill:var(--panel2);stroke:var(--line2);stroke-width:2"/>`;
+    (view === "b" ? MUSCLE_SHAPES.back : MUSCLE_SHAPES.front).forEach(([m, pts]) => { g += `<path ${st(m)} d="${crPath(pts)}"/><path ${st(m)} d="${crPath(mir(pts))}"/>`; });
+    if (view === "f") MUSCLE_SHAPES.abs.forEach(([x, y, w, h]) => { g += `<rect ${st("Core")} x="${x}" y="${y}" width="${w}" height="${h}" rx="3"/><rect ${st("Core")} x="${160 - x - w}" y="${y}" width="${w}" height="${h}" rx="3"/>`; });
+    return g;
+  };
+  const syms = Object.entries(THUMB_VIEW).map(([m, [v, vb]]) => `<symbol id="th-${m.replace(/ /g, "-")}" viewBox="${vb}">${fig(v, m)}</symbol>`).join("");
+  const box = document.createElement("div");
+  box.innerHTML = `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>${syms}</defs></svg>`;
+  document.body.appendChild(box.firstChild);
+}
+function exThumb(name) {
+  if (settings().exImages === false) return "";
+  ensureThumbDefs();
+  const m = muscleOf(name || ""), id = (m && THUMB_VIEW[m] ? m : "none").replace(/ /g, "-");
+  return `<span class="exth" aria-hidden="true"><svg><use href="#th-${id}"/></svg></span>`;
+}
 function bodySVG(c) {
   const cls = m => `mm l${mmLevel(c[m])}`;
   const fig = (ox, back) => {
@@ -2177,7 +2213,7 @@ const A = {
   restSkip: () => { if (!live) return; live.rest = null; saveLive(); tickLive(); },
   restDef: d => { const s = settings(); s.rest = Math.max(15, Math.min(600, s.rest + (+d.s))); Store.put("settings", s); $("#restDefV").textContent = mmss(s.rest); },
   setTheme: d => { const s = settings(); s.theme = d.t; Store.put("settings", s); applyTheme(d.t); document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.t === d.t)); },
-  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); },
+  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { renderView(); if (live) renderLive(); } },
   testAlert: () => { ensureAudio(); restAlert(); },
   progEx: d => { ui.progEx = d.name; renderView(); },
   progMetric: d => { ui.progMetric = d.m; renderView(); },

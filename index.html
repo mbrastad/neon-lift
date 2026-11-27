@@ -869,6 +869,7 @@ function onData() {
   if (sheetKind === "detail" && ui.detail) refreshDetail();
 }
 function renderSync() {
+  const ab = $("#acctBox"); if (ab && (Sync.acct || !$("#authForm"))) ab.innerHTML = accountBlock();
   const el = $("#sync"); const sp = el.querySelector("span");
   el.className = "sync";
   if (Store.mode === "cloud" && !Store.stale && Store.confirmed) { el.classList.add("ok"); sp.textContent = "Synced"; }
@@ -1281,7 +1282,7 @@ function openSettings() {
       <button class="toggle" data-act="setFlag" data-k="haptics" style="text-align:left"><div><b>Haptic feedback on taps</b><div class="muted" style="font-size:13px">A small buzz when you press buttons</div></div><span class="sw${s.haptics ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="tapSound" style="text-align:left"><div><b>Tap sounds</b><div class="muted" style="font-size:13px">A soft click on every press</div></div><span class="sw${s.tapSound ? " on" : ""}"></span></button>
       <button class="btn block" data-act="testAlert">Test the alert</button>
-      ${Store.mode === "supa" ? accountBlock() : `<div class="note" style="margin-top:0">${syncLine}</div>`}
+      ${Store.mode === "supa" ? `<div id="acctBox" class="stack" style="gap:10px">${accountBlock()}</div>` : `<div class="note" style="margin-top:0">${syncLine}</div>`}
       <div class="grid2"><button class="btn" data-act="exportData">Export data</button><button class="btn" data-act="importData">Import data</button></div>
       <input type="file" id="impFile" accept=".json,application/json" hidden>
       <div class="note" style="margin-top:0">To put Neon Lift on your home screen, open this page in ${IN_CLAUDE ? "your phone's browser" : "Safari (iPhone) or Chrome (Android)"} and choose <b>Add to Home Screen</b> from the share menu.</div>

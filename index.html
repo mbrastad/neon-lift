@@ -444,6 +444,10 @@ body.dm-ex .lex .h .exth{width:30px;height:30px}
 }
 @keyframes rotph{0%,30%{transform:rotate(-90deg)}60%,100%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){.rotate svg{animation:none}}
+.imgplaces{display:flex;flex-direction:column;gap:8px;margin:-4px 0 2px;padding:0 4px}
+.imgplaces .chips{display:flex;flex-wrap:wrap;gap:8px}
+.imgplaces .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-weight:600;font-size:14px}
+.imgplaces .chip.on{border-color:var(--cyan);color:var(--fg);background:rgba(var(--cyan-rgb),.12);box-shadow:0 0 12px rgba(var(--cyan-rgb),.25)}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -1026,7 +1030,7 @@ function woCard(it) {
 function exListHTML(ex) {
   return ex.map((e, i) => {
     const inSS = e.ss && ((ex[i - 1] && ex[i - 1].ss === e.ss) || (ex[i + 1] && ex[i + 1].ss === e.ss));
-    return `<li>${exThumb(e.name)}<b>${inSS ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span class="mono">${esc(exSummary(e))}</span></li>`;
+    return `<li>${exThumb(e.name, "cards")}<b>${inSS ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span class="mono">${esc(exSummary(e))}</span></li>`;
   }).join("");
 }
 function viewTemplates() {
@@ -1282,12 +1286,12 @@ function refreshDetail(first) {
   let body = "";
   if (sess) {
     body += `<div class="kv"><div><b>${dur(sess.endedAt - sess.startedAt)}</b><span>Time</span></div><div><b>${sessSets(sess)}</b><span>Working sets</span></div><div><b>${Math.round(sessVolume(sess)).toLocaleString("en")}</b><span>kg volume</span></div></div>
-    <span class="eyebrow">Logged</span><div class="exd">${ssTagged(sess.exercises || []).map(({ e, ss }) => `<div class="e"><div class="h">${exThumb(e.name)}<b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span>${(e.sets || []).filter(isWork).length} sets</span></div>${pills(e.sets || [])}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}</div>`).join("")}</div>
+    <span class="eyebrow">Logged</span><div class="exd">${ssTagged(sess.exercises || []).map(({ e, ss }) => `<div class="e"><div class="h">${exThumb(e.name, "detail")}<b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span>${(e.sets || []).filter(isWork).length} sets</span></div>${pills(e.sets || [])}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}</div>`).join("")}</div>
     ${sess.note ? `<div class="note" style="margin-top:0;white-space:pre-wrap">${esc(sess.note)}</div>` : ""}`;
   } else if (it.type === "strength") {
     body += (it.exercises || []).length ? `<span class="eyebrow">Plan</span><div class="exd">${ssTagged(it.exercises).map(({ e, ss }) => {
       const last = lastSetsFor(e.name);
-      return `<div class="e"><div class="h">${exThumb(e.name)}<b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name || "Exercise")}</b><span>rest ${mmss(e.rest ?? settings().rest)}</span></div>${pills(exSets(e))}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}<div class="last">${last ? "Last time (" + esc(shortDate(last.at)) + "): " + esc(setsStr(last.sets)) : "No previous log"}</div></div>`;
+      return `<div class="e"><div class="h">${exThumb(e.name, "detail")}<b>${ss ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name || "Exercise")}</b><span>rest ${mmss(e.rest ?? settings().rest)}</span></div>${pills(exSets(e))}${e.note ? `<div class="exnote">${esc(e.note)}</div>` : ""}<div class="last">${last ? "Last time (" + esc(shortDate(last.at)) + "): " + esc(setsStr(last.sets)) : "No previous log"}</div></div>`;
     }).join("")}</div>` : `<div class="empty">No exercises yet. Tap Edit to add some, or start and add them as you go.</div>`;
   } else {
     const kv = [];
@@ -1330,6 +1334,7 @@ function openSettings() {
       <div class="toggle"><div><b>Default rest</b><div class="muted" style="font-size:13px">Used for new exercises</div></div><div class="stepper"><button class="tiny" data-act="restDef" data-s="-15" aria-label="Less">−</button><b id="restDefV">${mmss(s.rest)}</b><button class="tiny" data-act="restDef" data-s="15" aria-label="More">+</button></div></div>
       <div class="stack" style="gap:8px"><b>Theme</b><div class="themes">${[0, 1].map(L => `<div class="grp">${L ? "Light" : "Dark"}</div>` + THEME_LIST.filter(x => !!x[5] === !!L).map(([k, n, bg, a1, a2]) => `<button data-act="setTheme" data-t="${k}" class="${(s.theme || "neon") === k ? "on" : ""}"><span class="sw2" style="background:linear-gradient(135deg,${bg} 0 45%,${a1} 45% 72%,${a2} 72%)"></span>${n}</button>`).join("")).join("")}</div></div>
       <button class="toggle" data-act="setFlag" data-k="exImages" style="text-align:left"><div><b>Exercise images</b><div class="muted" style="font-size:13px">A small figure next to each exercise showing the muscle it trains</div></div><span class="sw${s.exImages !== false ? " on" : ""}"></span></button>
+      <div class="imgplaces" id="imgPlaces"${s.exImages === false ? " hidden" : ""}><span class="muted" style="font-size:13px">Show them in</span><div class="chips">${IMG_PLACES.map(([k, n]) => `<button class="chip${s.exImgOff && s.exImgOff[k] ? "" : " on"}" data-act="imgPlace" data-p="${k}">${n}</button>`).join("")}</div></div>
       <button class="toggle" data-act="setFlag" data-k="portrait" style="text-align:left"><div><b>Keep the app upright</b><div class="muted" style="font-size:13px">Stays in portrait when you turn your phone sideways</div></div><span class="sw${s.portrait !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
@@ -1372,7 +1377,7 @@ function renderPickerList() {
   const selSet = new Set(picker.sel.map(key));
   const exact = q && pickerItems().some(x => key(x.name) === q);
   const custom = q && !exact ? `<button class="pk${selSet.has(q) ? " on" : ""}" data-act="pkCustom"><span class="grow"><b>Add “${esc(picker.q.trim())}”</b><span>New exercise of your own</span></span><span class="chk">${ICON.check}</span></button>` : "";
-  $("#pkList").innerHTML = `${custom}<div class="pkcount">${list.length} exercises${picker.sel.length ? " · " + picker.sel.length + " selected" : ""}</div>` + list.map(x => `<button class="pk${selSet.has(key(x.name)) ? " on" : ""}" data-act="pkToggle" data-name="${esc(x.name)}">${exThumb(x.name)}<span class="grow"><b>${esc(x.name)}</b><span>${esc(x.m)}${x.mine ? "" : " · " + EQ[x.eq]}</span></span><span class="chk">${ICON.check}</span></button>`).join("");
+  $("#pkList").innerHTML = `${custom}<div class="pkcount">${list.length} exercises${picker.sel.length ? " · " + picker.sel.length + " selected" : ""}</div>` + list.map(x => `<button class="pk${selSet.has(key(x.name)) ? " on" : ""}" data-act="pkToggle" data-name="${esc(x.name)}">${exThumb(x.name, "lib")}<span class="grow"><b>${esc(x.name)}</b><span>${esc(x.m)}${x.mine ? "" : " · " + EQ[x.eq]}</span></span><span class="chk">${ICON.check}</span></button>`).join("");
   const b = $("#pkAdd"); b.disabled = !picker.sel.length; b.textContent = picker.sel.length ? `Add ${picker.sel.length} exercise${picker.sel.length > 1 ? "s" : ""}` : "Select exercises";
 }
 function pkToggleName(name) {
@@ -1465,7 +1470,7 @@ function renderLive() {
     }).join("");
     const hints = [e.tnote ? "Note: " + e.tnote : "", e.lastNote ? "Last time: " + e.lastNote : ""].filter(Boolean);
     html += `<div class="lex${ei === live.cur && !fin ? " cur" : ""}${fin ? " fin" : ""}" data-e="${ei}">
-      <div class="h">${GRIP}${exThumb(e.name)}<div class="grow"><b>${esc(e.name)}</b><span>${doneN}/${work.length} sets · rest ${mmss(e.rest)}</span></div>
+      <div class="h">${GRIP}${exThumb(e.name, "live")}<div class="grow"><b>${esc(e.name)}</b><span>${doneN}/${work.length} sets · rest ${mmss(e.rest)}</span></div>
       <button class="tiny" data-act="exRest" data-e="${ei}" data-s="-15" aria-label="Less rest">−</button><button class="tiny" data-act="exRest" data-e="${ei}" data-s="15" aria-label="More rest">+</button></div>
       ${hints.length ? `<div class="hint" style="margin:-2px 0 8px">${hints.map(esc).join("<br>")}</div>` : ""}
       <div class="sets"><span class="hd">Set</span><span class="hd">Last</span><span class="hd">kg</span><span class="hd">Reps</span><span class="hd"></span>${rows}</div>
@@ -1703,8 +1708,10 @@ function ensureThumbDefs() {
   box.innerHTML = `<svg width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden" aria-hidden="true"><defs>${syms}</defs></svg>`;
   document.body.appendChild(box.firstChild);
 }
-function exThumb(name) {
-  if (settings().exImages === false) return "";
+const IMG_PLACES = [["cards", "Workout cards"], ["detail", "Workout details"], ["live", "Live workout"], ["lib", "Exercise library"]];
+function exThumb(name, place) {
+  const st = settings(); if (st.exImages === false) return "";
+  if (place && st.exImgOff && st.exImgOff[place]) return "";
   ensureThumbDefs();
   const m = muscleOf(name || ""), id = (m && THUMB_VIEW[m] ? m : "none").replace(/ /g, "-");
   return `<span class="exth" aria-hidden="true"><svg><use href="#th-${id}"/></svg></span>`;
@@ -2231,8 +2238,13 @@ const A = {
   restAdd: d => { if (!live || !live.rest) return; const left = Math.max(0, live.rest.endAt - Date.now()); const nl = Math.max(0, left + (+d.s) * 1000); live.rest.endAt = Date.now() + nl; live.rest.total = Math.max(live.rest.total, nl / 1000); if (nl > 0) live.rest.alerted = false; saveLive(); tickLive(); },
   restSkip: () => { if (!live) return; live.rest = null; saveLive(); tickLive(); },
   restDef: d => { const s = settings(); s.rest = Math.max(15, Math.min(600, s.rest + (+d.s))); Store.put("settings", s); $("#restDefV").textContent = mmss(s.rest); },
+  imgPlace: (d, el) => {
+    const s = settings(); const off = Object.assign({}, s.exImgOff || {}); off[d.p] = !off[d.p];
+    if (IMG_PLACES.every(([k]) => off[k])) { toast("Keep at least one, or turn images off above"); return; }
+    s.exImgOff = off; Store.put("settings", s); el.classList.toggle("on", !off[d.p]); renderView(); if (live) renderLive();
+  },
   setTheme: d => { const s = settings(); s.theme = d.t; Store.put("settings", s); applyTheme(d.t); document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.t === d.t)); },
-  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); },
+  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { const ip = $("#imgPlaces"); if (ip) ip.hidden = !s.exImages; renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); },
   testAlert: () => { ensureAudio(); restAlert(); },
   progEx: d => { ui.progEx = d.name; renderView(); },
   progMetric: d => { ui.progMetric = d.m; renderView(); },

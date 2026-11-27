@@ -2197,7 +2197,7 @@ const A = {
   liveMin: () => minimiseLive(),
   liveFinishAsk: () => finishAsk(),
   liveKeep: () => { $("#finishBox").innerHTML = ""; },
-  liveDiscardAsk: () => { const box = $("#discardBox"); box.innerHTML = `<div class="inline-confirm"><span>Discard this workout? Nothing from it will be saved.</span><div class="grid2"><button class="btn" data-act="liveKeep">Keep it</button><button class="btn danger" data-act="liveDiscard">Yes, discard</button></div></div>`; haptic(false); requestAnimationFrame(() => box.scrollIntoView({ block: "nearest", behavior: "smooth" })); },
+  liveDiscardAsk: () => { const box = $("#discardBox"); box.innerHTML = `<div class="inline-confirm"><span>Discard this workout? Nothing from it will be saved.</span><div class="grid2"><button class="btn" data-act="liveKeep">Keep it</button><button class="btn danger" data-act="liveDiscard">Yes, discard</button></div></div>`; haptic(false); requestAnimationFrame(() => { const lb = $("#liveBody"); if (lb && lb.contains(box)) lb.scrollTo({ top: lb.scrollHeight, behavior: "smooth" }); else box.scrollIntoView({ block: "nearest", behavior: "smooth" }); }); },
   liveDiscard: () => { Store.del("active"); stopLive(); renderView(); toast("Workout discarded"); },
   liveFinish: () => finishLive(),
   liveFinishAll: () => {

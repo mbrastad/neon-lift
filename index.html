@@ -779,7 +779,7 @@ const Sync = {
     } catch (e) { this.chan = null; }
   },
   async signIn(email, password, create) {
-    const r = create ? await this.sb.auth.signUp({ email, password }) : await this.sb.auth.signInWithPassword({ email, password });
+    const r = create ? await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + location.pathname } }) : await this.sb.auth.signInWithPassword({ email, password });
     if (r.error) return r.error.message || "Couldn't sign in";
     if (create && !r.data.session) return "confirm";
     return null;

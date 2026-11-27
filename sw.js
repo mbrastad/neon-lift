@@ -1,5 +1,5 @@
 // Neon Lift offline cache. Bump VERSION when the app changes so phones pick up the new files.
-const VERSION = "neon-lift-v10";
+const VERSION = "neon-lift-v11";
 const CORE = ["./", "index.html", "config.js", "vendor/supabase.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {

@@ -793,7 +793,7 @@ const Sync = {
 };
 
 /* ---------- data access ---------- */
-const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false }, Store.raw("settings") || {});
+const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false }, Store.raw("settings") || {});
 const templates = () => (Store.raw("templates") || { list: [] }).list || [];
 function saveTemplates(list) { Store.put("templates", { list }); }
 function weekDoc(mon) { return Store.get(weekId(mon)) || { items: [] }; }
@@ -1286,6 +1286,7 @@ function openSettings() {
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="haptics" style="text-align:left"><div><b>Haptic feedback on taps</b><div class="muted" style="font-size:13px">A small buzz when you press buttons</div></div><span class="sw${s.haptics ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="tapSound" style="text-align:left"><div><b>Tap sounds</b><div class="muted" style="font-size:13px">A soft click on every press</div></div><span class="sw${s.tapSound ? " on" : ""}"></span></button>
+      <button class="toggle" data-act="setFlag" data-k="lockTimer" style="text-align:left"><div><b>Rest timer on lock screen</b><div class="muted" style="font-size:13px">Shows the countdown on your lock screen and beeps when rest is over, even with the phone locked. Plays as audio, so it pauses music from other apps during rest.</div></div><span class="sw${s.lockTimer ? " on" : ""}"></span></button>
       <button class="btn block" data-act="testAlert">Test the alert</button>
       ${Store.mode === "supa" ? `<div id="acctBox" class="stack" style="gap:10px">${accountBlock()}</div>` : `<div class="note" style="margin-top:0">${syncLine}</div>`}
       <div class="grid2"><button class="btn" data-act="exportData">Export data</button><button class="btn" data-act="importData">Import data</button></div>
@@ -1346,7 +1347,7 @@ function beep() {
     });
   } catch (e) { }
 }
-function restAlert() { const s = settings(); if (s.sound) beep(); if (s.vibrate) { try { navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 500]); } catch (e) { } } }
+function restAlert() { const s = settings(); if (s.sound && !LS.on) beep(); if (s.vibrate) { try { navigator.vibrate && navigator.vibrate([300, 120, 300, 120, 500]); } catch (e) { } } }
 async function keepAwake() { try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch (e) { wakeLock = null; } }
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && live && !$("#live").hidden) keepAwake(); });
 
@@ -1447,6 +1448,7 @@ function renderRestbar() {
 }
 function tickLive() {
   if (!live) return;
+  if (!live.rest && LS.key != null) lockStop();
   $("#liveClock").textContent = dur(Date.now() - live.startedAt);
   document.querySelectorAll(".bclock").forEach(b => { b.textContent = dur(Date.now() - +b.dataset.start); });
   const bar = $("#restbar"), rr = $("#restRow");
@@ -1466,6 +1468,52 @@ function tickLive() {
     $("#restTime").textContent = mmss(left);
     $("#restLbl").textContent = "Rest" + (live.rest.next ? " · next " + live.rest.next : "");
   }
+}
+/* ---------- lock-screen rest timer: one audio file = silence for the rest, then the beeps ---------- */
+const LS = { el: null, key: null, url: null, on: false };
+function restWav(sec) {
+  const rate = 8000, beeps = [[0, .2, 880], [.28, .2, 880], [.56, .45, 1320]];
+  const n = Math.ceil((sec + 1.2) * rate), buf = new ArrayBuffer(44 + n), v = new DataView(buf);
+  const str = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  str(0, "RIFF"); v.setUint32(4, 36 + n, true); str(8, "WAVE"); str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); str(36, "data"); v.setUint32(40, n, true);
+  const bytes = new Uint8Array(buf, 44); bytes.fill(128);
+  beeps.forEach(([o, d, f]) => { const s0 = Math.floor((sec + o) * rate), len = Math.floor(d * rate); for (let i = 0; i < len && s0 + i < n; i++) { const env = Math.min(1, i / 80, (len - i) / 400); bytes[s0 + i] = 128 + Math.round((Math.sin(2 * Math.PI * f * i / rate) >= 0 ? 1 : -1) * 70 * env); } });
+  return new Blob([buf], { type: "audio/wav" });
+}
+function lockStop() {
+  LS.key = null; LS.on = false;
+  if (LS.el) { try { LS.el.pause(); } catch (e) { } LS.el.removeAttribute("src"); try { LS.el.load(); } catch (e) { } }
+  if (LS.url) { URL.revokeObjectURL(LS.url); LS.url = null; }
+  try { if ("mediaSession" in navigator) { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = "none"; } } catch (e) { }
+}
+function lockSync() {
+  const want = live && live.rest && settings().lockTimer ? live.rest.endAt : null;
+  if (want === LS.key) return;
+  if (want == null) { lockStop(); return; }
+  const left = (live.rest.endAt - Date.now()) / 1000;
+  if (left <= 0.3) { if (!LS.on) LS.key = want; return; }
+  lockStop(); LS.key = want;
+  if (!LS.el) {
+    LS.el = document.createElement("audio"); LS.el.setAttribute("playsinline", ""); LS.el.preload = "auto";
+    LS.el.addEventListener("ended", () => { LS.on = false; try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = "none"; } catch (e) { } });
+    document.body.appendChild(LS.el);
+    if ("mediaSession" in navigator) {
+      const skip = () => { if (live && live.rest) { live.rest = null; saveLive(); tickLive(); } lockStop(); };
+      ["pause", "stop", "nexttrack"].forEach(a => { try { navigator.mediaSession.setActionHandler(a, skip); } catch (e) { } });
+      ["play", "seekbackward", "seekforward", "seekto", "previoustrack"].forEach(a => { try { navigator.mediaSession.setActionHandler(a, null); } catch (e) { } });
+    }
+  }
+  LS.url = URL.createObjectURL(restWav(left)); LS.el.src = LS.url;
+  const p = LS.el.play(); LS.on = true;
+  if (p && p.catch) p.catch(() => { LS.on = false; });
+  try {
+    if ("mediaSession" in navigator && window.MediaMetadata) {
+      navigator.mediaSession.metadata = new MediaMetadata({ title: "Rest " + mmss(left) + (live.rest.next ? " · next " + live.rest.next : ""), artist: "Neon Lift", album: live.title || "Workout",
+        artwork: [{ src: new URL("icons/icon-512.png", location.href).href, sizes: "512x512", type: "image/png" }] });
+      navigator.mediaSession.playbackState = "playing";
+    }
+  } catch (e) { }
 }
 function startRest(sec, next) { live.rest = { endAt: Date.now() + sec * 1000, total: sec, next, alerted: false }; }
 function firstOpen(ei) { return live.exercises[ei].sets.findIndex(s => !s.done); }
@@ -1757,6 +1805,7 @@ function stopLive() {
   live = null; clearInterval(liveTick); clearTimeout(saveLiveT);
   $("#live").hidden = true; $("#restbar").hidden = true; document.body.style.overflow = "";
   try { wakeLock && wakeLock.release(); } catch (e) { } wakeLock = null;
+  lockStop();
 }
 
 /* ---------- drag to move, hold still to delete ---------- */
@@ -2091,6 +2140,7 @@ document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const fn = A[b.dataset.act]; if (!fn) return;
   e.preventDefault(); feedback(b.dataset.act); fn(b.dataset, b, e);
+  if (live || LS.key != null) lockSync();
 });
 document.addEventListener("keydown", e => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches('.wo[role="button"]')) { e.preventDefault(); A.openWorkout(e.target.dataset); }

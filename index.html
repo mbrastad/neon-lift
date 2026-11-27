@@ -199,7 +199,7 @@ select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50
 @keyframes recdot{50%{opacity:.25}}
 @media (prefers-reduced-motion:reduce){.live .lh .clock::before{animation:none}}
 .live .lb{flex:1;overflow:auto;overscroll-behavior:contain}
-.live .lb .in{max-width:600px;margin:0 auto;padding-block:14px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
+.live .lb .in{max-width:600px;margin:0 auto;padding-block:14px calc(40px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:12px}
 .lex{border-radius:var(--r);background:var(--panel);border:1px solid var(--line);padding:12px}
 .lex.cur{border-color:rgba(var(--pink-rgb),.55);box-shadow:0 0 24px rgba(var(--pink-rgb),.10)}
 .lex.fin{opacity:.75}
@@ -1601,7 +1601,7 @@ function finishAsk() {
     ${left ? `<button class="btn primary big block" data-act="liveFinishAll">Tick all ${left} and save</button>
     <button class="btn block" data-act="liveFinish">${n ? `Save only the ${n} ticked` : "Mark as done, nothing logged"}</button>` : `<button class="btn primary big block" data-act="liveFinish">Save workout</button>`}
     <div id="discardBox"><div class="grid2"><button class="btn" data-act="liveKeep">Keep going</button><button class="btn danger" data-act="liveDiscardAsk">Discard</button></div></div></div>`;
-  $("#finishBox").scrollIntoView({ behavior: "smooth", block: "end" });
+  requestAnimationFrame(() => { const lb = $("#liveBody"); if (lb) lb.scrollTo({ top: lb.scrollHeight, behavior: "smooth" }); });
 }
 function finishLive() {
   const exercises = normalizeSS(live.exercises.map(e => ({ name: e.name || "Exercise", rest: e.rest, note: (e.note || "").trim(), ss: e.ss || null, sets: e.sets.filter(s => s.done).map(s => { const o = { w: s.w ?? 0, r: s.r ?? 0 }; if (s.t) o.t = s.t; if (s.rpe) o.rpe = s.rpe; return o; }) })).filter(e => e.sets.length));

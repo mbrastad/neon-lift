@@ -43,7 +43,7 @@ button{cursor:pointer;border:0;background:none}
 :focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .num,.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 
-.app{max-width:600px;margin:0 auto;min-height:100%;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom,0px))}
+.app{max-width:600px;margin:0 auto;min-height:100%;padding-top:env(safe-area-inset-top,0px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom,0px))}
 header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:linear-gradient(var(--bg) 75%,rgba(7,8,15,0));padding-block:14px 10px;display:flex;align-items:center;gap:12px}
 .brand{font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
 .brand .mark{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--pink));box-shadow:0 0 18px rgba(46,230,255,.45)}

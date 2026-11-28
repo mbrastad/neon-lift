@@ -504,6 +504,9 @@ body.solid-head header.top::before{bottom:-14px;background:linear-gradient(var(-
 .tplsw .chip.on{border-color:var(--line2)!important;background:var(--panel)!important;box-shadow:none!important;color:inherit!important}
 .tplsw .chip.lit{color:var(--fg)!important}
 #tplPage{will-change:transform;display:flow-root}
+.mmseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.mmseg button{min-height:38px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}
+.mmseg button.on{color:var(--fg);background:rgba(var(--cyan-rgb),.14);box-shadow:inset 0 0 0 1px rgba(var(--cyan-rgb),.6),0 0 12px rgba(var(--cyan-rgb),.2)}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -2039,8 +2042,8 @@ function muscleCard() {
   const trained = groups.filter(m => c[m]).sort((a, b) => c[b] - c[a]);
   const untrained = groups.filter(m => !c[m]);
   const max = Math.max(12, ...trained.map(m => c[m]));
-  return `<div class="section-h"><div><span class="eyebrow">Working sets per muscle</span><h3>Muscle map</h3></div>
-    <div class="chips sm" style="padding:0"><button class="chip${!ui.mapWeek ? " on" : ""}" data-act="mapWeek" data-w="0">This week</button><button class="chip${ui.mapWeek === -1 ? " on" : ""}" data-act="mapWeek" data-w="-1">Last week</button></div></div>
+  return `<div class="section-h"><div><span class="eyebrow">Working sets per muscle</span><h3>Muscle map</h3></div></div>
+  <div class="mmseg"><button class="${!ui.mapWeek ? "on" : ""}" data-act="mapWeek" data-w="0">This week</button><button class="${ui.mapWeek === -1 ? "on" : ""}" data-act="mapWeek" data-w="-1">Last week</button></div>
   <div class="card mmcard">${bodySVG(c)}
     <div class="mmlegend"><span>Sets</span><i class="l1"></i>1–3<i class="l2"></i>4–7<i class="l3"></i>8–11<i class="l4"></i>12+</div>
     ${trained.length ? `<div class="mmbars">${trained.map(m => `<div class="mmb"><span>${m}</span><span class="bar"><i class="l${mmLevel(c[m])}" style="width:${Math.min(100, c[m] / max * 100)}%"></i></span><b>${fmtKg(Math.round(c[m] * 10) / 10)}</b></div>`).join("")}</div>` : `<p class="muted" style="margin:10px 0 0;font-size:13.5px">No strength sets logged ${ui.mapWeek ? "last week" : "this week yet"}.</p>`}

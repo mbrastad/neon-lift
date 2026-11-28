@@ -496,6 +496,8 @@ body{overflow-x:hidden}
 .chip svg{width:16px;height:16px;flex:none}
 .chip.on[data-act="quickSave"]{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--panel))}
 .chips .chip:has(svg){display:inline-flex;align-items:center;gap:6px}
+.carghost{position:fixed;z-index:5;pointer-events:none;will-change:transform}
+body.solid-head header.top::before{bottom:-14px;background:linear-gradient(var(--bg) calc(100% - 14px),rgba(var(--bg-rgb),0))}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -947,7 +949,7 @@ const Sync = {
 };
 
 /* ---------- data access ---------- */
-const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true, typeIcons: true, swipeTpl: true }, Store.raw("settings") || {});
+const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true, typeIcons: true, swipeTpl: true, solidHeader: false }, Store.raw("settings") || {});
 const templates = () => (Store.raw("templates") || { list: [] }).list || [];
 function saveTemplates(list) { Store.put("templates", { list }); }
 function weekDoc(mon) { return Store.get(weekId(mon)) || { items: [] }; }
@@ -1065,6 +1067,7 @@ function renderView() {
   if (typeof G !== "undefined" && G && G.mode === "drag" && G.c.name === "plan") return;
   $$("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === ui.tab));
   const v = $("#view");
+  document.body.classList.toggle("solid-head", settings().solidHeader === true);
   if (!Store.ready) { v.innerHTML = '<div class="loading">Loading your training…</div>'; return; }
   const scroll = window.scrollY;
   v.innerHTML = ui.tab === "plan" ? viewPlan() : ui.tab === "templates" ? viewTemplates() : viewProgress();
@@ -1144,21 +1147,63 @@ function tplTypes() {
   const cur = ui.tplType || "strength", favs = favTypes(), have = new Set(runTemplates().map(t => t.type));
   return Object.keys(TYPES).filter(t => t !== "rest" && (t === "strength" || favs.includes(t) || have.has(t) || t === cur));
 }
-function switchTplType(t, dir) {
-  if (!t || t === (ui.tplType || "strength")) return;
-  ui.tplType = t; renderView();
-  const v = $("#view"); if (dir && v) { v.classList.remove("slide-l", "slide-r"); void v.offsetWidth; v.classList.add(dir > 0 ? "slide-l" : "slide-r"); }
-  const on = $(".tplsw .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-}
-(() => {
-  /* the page follows the finger, then slides to the next sport or snaps back */
-  let sx = 0, sy = 0, lx = 0, lt = 0, vx = 0, ok = false, mode = null, busy = false;
+/* sport carousel: the neighbouring pages are rendered beside the current one and move with the finger */
+const Car = (() => {
+  let ghosts = {}, busy = false;
   const view = () => $("#view");
+  const htmlFor = t => { const c = ui.tplType; ui.tplType = t; let h = ""; try { h = viewTemplates(); } finally { ui.tplType = c; } return h; };
   const neighbours = () => { const l = tplTypes(), i = l.indexOf(ui.tplType || "strength"); return { prev: l[i - 1], next: l[i + 1] }; };
-  const setX = (x, anim) => { const v = view(); v.style.transition = anim ? "transform .26s cubic-bezier(.2,.8,.2,1), opacity .26s ease" : "none"; v.style.transform = x ? `translate3d(${x}px,0,0)` : ""; v.style.opacity = x ? String(Math.max(.35, 1 - Math.abs(x) / innerWidth * .8)) : ""; };
+  function ghost(t, side) {
+    if (!t) return null; const key = side < 0 ? "prev" : "next";
+    if (ghosts[key] && ghosts[key].dataset.t === t) return ghosts[key];
+    const r = view().getBoundingClientRect(), g = document.createElement("div");
+    g.className = "carghost"; g.dataset.t = t; g.innerHTML = htmlFor(t);
+    const cs = getComputedStyle(view());
+    Object.assign(g.style, { top: r.top + "px", left: r.left + "px", width: r.width + "px", boxSizing: "border-box", padding: cs.padding });
+    const f1 = view().firstElementChild; if (f1) { const off = f1.getBoundingClientRect().top - r.top; requestAnimationFrame(() => { const f2 = g.firstElementChild; if (f2) { const d = off - (f2.getBoundingClientRect().top - g.getBoundingClientRect().top); if (Math.abs(d) > .5) g.style.top = (r.top + d) + "px"; } }); }
+    document.body.appendChild(g); centreChip(g); ghosts[key] = g; return g;
+  }
+  function clear() { Object.values(ghosts).forEach(g => g && g.remove()); ghosts = {}; }
+  function place(d, anim) {
+    const W = innerWidth, tr = anim ? "transform .28s cubic-bezier(.2,.8,.2,1)" : "none";
+    const v = view(); v.style.transition = tr; v.style.transform = d ? `translate3d(${d}px,0,0)` : "";
+    if (ghosts.prev) { ghosts.prev.style.transition = tr; ghosts.prev.style.transform = `translate3d(${d - W}px,0,0)`; }
+    if (ghosts.next) { ghosts.next.style.transition = tr; ghosts.next.style.transform = `translate3d(${d + W}px,0,0)`; }
+  }
+  function finish(t) {
+    ui.tplType = t; const v = view(); v.style.transition = "none"; v.style.transform = "";
+    renderView(); clear(); busy = false; centreChip();
+  }
+  function centreChip(root) {
+    root = root || view(); const sw = $(".tplsw", root), on = $(".tplsw .chip.on", root); if (!sw || !on) return;
+    sw.scrollLeft = Math.max(0, on.offsetLeft - (sw.clientWidth - on.offsetWidth) / 2);
+  }
+  return {
+    get busy() { return busy; },
+    start() { const n = neighbours(); ghost(n.prev, -1); ghost(n.next, 1); },
+    move(d) { const n = neighbours(); if ((d > 0 && !n.prev) || (d < 0 && !n.next)) d = d / 3.5; place(d, false); },
+    end(d, vx) {
+      const n = neighbours(), W = innerWidth;
+      const go = (Math.abs(d) > W * .25 || (Math.abs(vx) > .35 && Math.abs(d) > 24)) ? (d < 0 ? n.next : n.prev) : null;
+      busy = true;
+      if (!go) { place(0, true); setTimeout(() => { clear(); const v = view(); v.style.transition = ""; v.style.transform = ""; busy = false; }, 290); return; }
+      place(d < 0 ? -W : W, true); setTimeout(() => finish(go), 290);
+    },
+    cancel() { place(0, true); setTimeout(() => { clear(); busy = false; }, 290); },
+    to(t) {
+      if (busy || !t || t === (ui.tplType || "strength")) return;
+      const l = tplTypes(), dir = l.indexOf(t) > l.indexOf(ui.tplType || "strength") ? 1 : -1;
+      clear(); ghost(t, dir); busy = true; place(0, false); void view().offsetWidth;
+      requestAnimationFrame(() => { place(-dir * innerWidth, true); setTimeout(() => finish(t), 290); });
+    },
+  };
+})();
+function switchTplType(t) { Car.to(t); }
+(() => {
+  let sx = 0, sy = 0, lx = 0, lt = 0, vx = 0, ok = false, mode = null;
   document.addEventListener("touchstart", e => {
     ok = false; mode = null;
-    if (busy || ui.tab !== "templates" || settings().swipeTpl === false || e.touches.length !== 1) return;
+    if (Car.busy || ui.tab !== "templates" || settings().swipeTpl === false || e.touches.length !== 1) return;
     if ($("#sheet") && $("#sheet").classList.contains("on")) return;
     const t = e.target; if (!t.closest || t.closest("nav.tabs,header.top,#sheet,input,textarea,select")) return;
     const sc = t.closest(".chips,.tplsw"); if (sc && sc.scrollWidth > sc.clientWidth + 4) return;
@@ -1167,28 +1212,13 @@ function switchTplType(t, dir) {
   document.addEventListener("touchmove", e => {
     if (!ok) return;
     const x = e.touches[0].clientX, dx = x - sx, dy = e.touches[0].clientY - sy;
-    if (!mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; mode = Math.abs(dx) > Math.abs(dy) ? "x" : "y"; if (mode === "y") { ok = false; return; } sx = x; }
+    if (!mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; mode = Math.abs(dx) > Math.abs(dy) * 1.1 ? "x" : "y"; if (mode === "y") { ok = false; return; } sx = x; Car.start(); }
     e.preventDefault();
-    const now = performance.now(); vx = (x - lx) / Math.max(1, now - lt); lx = x; lt = now;
-    const n = neighbours(), d = x - sx, edge = (d > 0 && !n.prev) || (d < 0 && !n.next);
-    setX(edge ? d / 3.5 : d, false);
+    const now = performance.now(); vx = vx * .4 + (x - lx) / Math.max(1, now - lt) * .6; lx = x; lt = now;
+    Car.move(x - sx);
   }, { passive: false });
-  const end = () => {
-    if (!ok || mode !== "x") { ok = false; return; } ok = false;
-    const d = lx - sx, n = neighbours(), W = innerWidth;
-    const go = (Math.abs(d) > W * .28 || (Math.abs(vx) > .45 && Math.abs(d) > 30)) ? (d < 0 ? n.next : n.prev) : null;
-    if (!go) { setX(0, true); return; }
-    const dir = d < 0 ? 1 : -1; busy = true;
-    setX(-dir * W, true);
-    setTimeout(() => {
-      ui.tplType = go; renderView(); window.scrollTo(0, 0);
-      setX(dir * W * .6, false); void view().offsetWidth; setX(0, true);
-      const on = $(".tplsw .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
-      setTimeout(() => { const v = view(); v.style.transition = ""; busy = false; }, 280);
-    }, 200);
-  };
-  document.addEventListener("touchend", end, { passive: true });
-  document.addEventListener("touchcancel", () => { if (ok && mode === "x") setX(0, true); ok = false; }, { passive: true });
+  document.addEventListener("touchend", () => { if (!ok) return; ok = false; if (mode === "x") Car.end(lx - sx, vx); }, { passive: true });
+  document.addEventListener("touchcancel", () => { if (ok && mode === "x") Car.cancel(); ok = false; }, { passive: true });
 })();
 function tplSwitch() {
   const cur = ui.tplType || "strength", types = tplTypes();
@@ -1569,6 +1599,7 @@ function openSettings() {
       <button class="toggle" data-act="setFlag" data-k="typeIcons" style="text-align:left"><div><b>Activity icons</b><div class="muted" style="font-size:13px">Icons instead of letter codes (STR, RUN…) on your workouts</div></div><span class="sw${s.typeIcons !== false ? " on" : ""}"></span></button>
       </div></details>
       <div class="stack favtypes" style="gap:8px;padding:0 4px"><b>Activities when adding a workout</b><span class="muted" style="font-size:13px;margin-top:-4px">Pick your favourites; only these show up in the planner</span><div class="chips" style="flex-wrap:wrap">${Object.keys(TYPES).map(t => `<button class="chip${favTypes().includes(t) ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="favType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div></div>
+      <button class="toggle" data-act="setFlag" data-k="solidHeader" style="text-align:left"><div><b>Solid header</b><div class="muted" style="font-size:13px">A solid background behind the top bar, so nothing shows through when you scroll</div></div><span class="sw${s.solidHeader ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="swipeTpl" style="text-align:left"><div><b>Swipe between sports</b><div class="muted" style="font-size:13px">In Workouts, swipe left or right to switch between Strength, Run, Intervals…</div></div><span class="sw${s.swipeTpl !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="portrait" style="text-align:left"><div><b>Keep the app upright</b><div class="muted" style="font-size:13px">Stays in portrait when you turn your phone sideways</div></div><span class="sw${s.portrait !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
@@ -2358,7 +2389,7 @@ const A = {
   ivAdd: () => { const rt = !!$("#rtName"); rt ? syncRtDraft() : syncWoDraft(); const it = rt ? ui.draftRt : ui.draftWo.it; const bl = readBlocks(); const last = bl[bl.length - 1];
     it.blocks = bl.filter(b => b.m || b.sec).concat([last ? Object.assign({}, last) : { reps: "", rest: 0 }]); const sc = $("#sheet").scrollTop; rt ? renderRtplEditor() : renderWorkoutEditor(); $("#sheet").scrollTop = sc; },
   ivDel: d => { const rt = !!$("#rtName"); rt ? syncRtDraft() : syncWoDraft(); const it = rt ? ui.draftRt : ui.draftWo.it; const bl = readBlocks(); bl.splice(+d.i, 1); it.blocks = bl.filter(b => b.m || b.sec); const sc = $("#sheet").scrollTop; rt ? renderRtplEditor() : renderWorkoutEditor(); $("#sheet").scrollTop = sc; },
-  tplType: d => { const l = tplTypes(); switchTplType(d.t, l.indexOf(d.t) - l.indexOf(ui.tplType || "strength")); },
+  tplType: d => switchTplType(d.t),
   newRtpl: () => openRtplEditor(null),
   editRtpl: d => { const t = runTemplates().find(x => x.id === d.id); if (t) openRtplEditor(t); },
   saveRtpl: () => {
@@ -2547,7 +2578,7 @@ const A = {
     s.exImgOff = off; Store.put("settings", s); el.classList.toggle("on", !off[d.p]); renderView(); if (live) renderLive();
   },
   setTheme: d => { const s = settings(); s.theme = d.t; Store.put("settings", s); applyTheme(d.t); document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.t === d.t)); },
-  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { const ip = $("#imgPlaces"); if (ip) ip.hidden = !s.exImages; renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); if (d.k === "typeIcons") renderView(); },
+  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { const ip = $("#imgPlaces"); if (ip) ip.hidden = !s.exImages; renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); if (d.k === "typeIcons" || d.k === "solidHeader") renderView(); },
   favType: (d, el) => {
     const s = settings(); let f = favTypes().slice();
     if (f.includes(d.t)) { if (f.length === 1) { toast("Keep at least one activity"); return; } f = f.filter(x => x !== d.t); } else f.push(d.t);

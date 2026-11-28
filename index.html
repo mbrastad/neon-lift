@@ -563,7 +563,9 @@ const ICON = {
 
 const TYPES = {
   strength: { label: "Strength", code: "STR", c: "var(--pink)" },
-  run: { label: "Run", code: "RUN", c: "var(--cyan)" },
+  run: { label: "Run", code: "RUN", c: "var(--cyan)", unit: "km" },
+  swim: { label: "Swim", code: "SWM", c: "#3DA5FF", unit: "m" },
+  bike: { label: "Cycling", code: "BIK", c: "#FF7A3D", unit: "km" },
   cardio: { label: "Cardio", code: "CAR", c: "var(--amber)" },
   mobility: { label: "Mobility", code: "MOB", c: "var(--violet)" },
   sport: { label: "Sport", code: "SPT", c: "var(--green)" },
@@ -887,7 +889,7 @@ function woSubtitle(it) {
   }
   const p = [];
   if (it.duration) p.push(it.duration + " min");
-  if (it.distance) p.push(fmtKg(it.distance) + " km");
+  if (it.distance) p.push(fmtKg(it.distance) + " " + ((TYPES[it.type] || {}).unit || "km"));
   if (it.notes) p.push(it.notes);
   return p.join(" · ") || TYPES[it.type].label;
 }
@@ -1250,7 +1252,7 @@ function renderWorkoutEditor() {
       <div><span class="eyebrow">Exercises</span><div style="margin-top:8px">${exEditor(it.exercises || [])}</div></div>`;
   } else if (it.type !== "rest") {
     body = `<div class="grid2"><label class="f">Minutes<input class="inp" id="woDur" type="number" inputmode="numeric" pattern="[0-9]*" min="0" value="${esc(it.duration || "")}" placeholder="45"></label>
-      <label class="f">${it.type === "run" ? "Distance km" : "Distance km (optional)"}<input class="inp" id="woDist" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" value="${esc(it.distance ? fmtKg(it.distance) : "")}" placeholder="–"></label></div>`;
+      <label class="f">${"Distance " + ((TYPES[it.type] || {}).unit || "km") + ((TYPES[it.type] || {}).unit ? "" : " (optional)")}<input class="inp" id="woDist" type="text" inputmode="decimal" pattern="[0-9]*[.,]?[0-9]*" autocomplete="off" value="${esc(it.distance ? fmtKg(it.distance) : "")}" placeholder="–"></label></div>`;
   }
   openSheet("workout", `${sheetHead(isNew ? "Plan workout" : "Edit workout", DAYS[it.day] + " " + addDays(mon, it.day).getDate() + " " + MONTHS[addDays(mon, it.day).getMonth()])}
     <div class="stack">
@@ -1297,8 +1299,11 @@ function refreshDetail(first) {
   } else {
     const kv = [];
     if (it.duration) kv.push(`<div><b>${it.duration}</b><span>Minutes</span></div>`);
-    if (it.distance) kv.push(`<div><b>${fmtKg(it.distance)}</b><span>km</span></div>`);
-    if (it.duration && it.distance && it.type === "run") { const pace = it.duration / it.distance; kv.push(`<div><b>${Math.floor(pace)}:${pad(Math.round(pace % 1 * 60) % 60)}</b><span>min/km</span></div>`); }
+    if (it.distance) kv.push(`<div><b>${fmtKg(it.distance)}</b><span>${(TYPES[it.type] || {}).unit || "km"}</span></div>`);
+    const mmssPace = pace => `${Math.floor(pace)}:${pad(Math.round(pace % 1 * 60) % 60)}`;
+    if (it.duration && it.distance && it.type === "run") kv.push(`<div><b>${mmssPace(it.duration / it.distance)}</b><span>min/km</span></div>`);
+    if (it.duration && it.distance && it.type === "swim") kv.push(`<div><b>${mmssPace(it.duration / (it.distance / 100))}</b><span>min/100 m</span></div>`);
+    if (it.duration && it.distance && it.type === "bike") kv.push(`<div><b>${fmtKg(Math.round(it.distance / (it.duration / 60) * 10) / 10)}</b><span>km/h</span></div>`);
     if (kv.length) body += `<div class="kv">${kv.join("")}</div>`;
   }
   if (it.notes) body += `<div class="note" style="margin-top:0;white-space:pre-wrap">${esc(it.notes)}</div>`;

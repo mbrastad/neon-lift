@@ -2459,6 +2459,7 @@ document.addEventListener("toggle", e => { if (e.target && e.target.id === "fIco
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.id === "pkQ") { picker.q = t.value; renderPickerList(); return; }
+  if (t.classList && t.classList.contains("ivrest") && /[.,;]/.test(t.value)) { t.value = t.value.replace(/[.,;]/g, ":"); return; }
   if (!live) return;
   if (t.dataset.lf) {
     const s = live.exercises[+t.dataset.e].sets[+t.dataset.s];

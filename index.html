@@ -45,7 +45,7 @@ button{cursor:pointer;border:0;background:none}
 .num,.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 
 .app{max-width:600px;margin:0 auto;min-height:100%;padding-top:env(safe-area-inset-top,0px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:calc(var(--nav-h) + 24px + env(safe-area-inset-bottom,0px))}
-header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:linear-gradient(var(--bg) 75%,rgba(var(--bg-rgb),0));padding-block:14px 10px;display:flex;align-items:center;gap:12px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;padding-block:14px 10px;display:flex;align-items:center;gap:12px}
 .brand{font-family:var(--f-display);font-weight:700;font-size:22px;letter-spacing:.04em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
 .brand .mark{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;background:linear-gradient(135deg,var(--cyan),var(--pink));box-shadow:0 0 18px rgba(var(--cyan-rgb),.45)}
 .brand .mark svg{width:18px;height:18px}
@@ -448,6 +448,7 @@ body.dm-ex .lex .h .exth{width:30px;height:30px}
 .imgplaces .chips{display:flex;flex-wrap:wrap;gap:8px}
 .imgplaces .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-weight:600;font-size:14px}
 .imgplaces .chip.on{border-color:var(--cyan);color:var(--fg);background:rgba(var(--cyan-rgb),.12);box-shadow:0 0 12px rgba(var(--cyan-rgb),.25)}
+header.top::before{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 50vw);width:100vw;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg) 75%,rgba(var(--bg-rgb),0))}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}

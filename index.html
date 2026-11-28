@@ -504,6 +504,7 @@ body.solid-head header.top::before{bottom:-14px;background:linear-gradient(var(-
 .tplsw .chip.on{border-color:var(--line2)!important;background:var(--panel)!important;box-shadow:none!important;color:inherit!important}
 .tplsw .chip.lit{color:var(--fg)!important}
 #tplPage{will-change:transform;display:flow-root}
+#planPage{display:flow-root}
 .mmseg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 10px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
 .mmseg button{min-height:38px;border-radius:9px;font-weight:700;font-size:14px;color:var(--muted)}
 .mmseg button.on{color:var(--fg);background:rgba(var(--cyan-rgb),.14);box-shadow:inset 0 0 0 1px rgba(var(--cyan-rgb),.6),0 0 12px rgba(var(--cyan-rgb),.2)}
@@ -1100,6 +1101,11 @@ function storageNote() {
 }
 
 function viewPlan() {
+  const { bar, body } = planParts();
+  return `${storageNote()}${resumeBanner()}${bar}<div id="planPage">${body}</div>`;
+}
+function planPageHTML(mon) { const c = ui.mon; ui.mon = mon; try { return planParts().body; } finally { ui.mon = c; } }
+function planParts() {
   const mon = ui.mon, doc = weekDoc(mon), items = doc.items || [];
   const sun = addDays(mon, 6), thisMon = mondayOf(new Date());
   const isThis = ymd(mon) === ymd(thisMon);
@@ -1126,17 +1132,19 @@ function viewPlan() {
   const prevDoc = Store.raw(weekId(addDays(mon, -7)));
   const copyBtn = !items.length && prevDoc && (prevDoc.items || []).length ? `<div class="note row"><span class="grow">This week is empty.</span><button class="btn sm" data-act="copyWeek">Copy last week's plan</button></div>` : "";
   const onboarding = !templates().length && !Store.all("s-").length ? `<div class="banner"><div class="grow"><b>Pick a ready-made workout</b><span>${WL.length} programs in the library, from 5×5 to home bodyweight. Save one and plan it into your week.</span></div><button class="btn sm" data-act="gotoLib">Browse</button></div>` : "";
-  return `${storageNote()}${resumeBanner()}
+  const bar = `
   <div class="weekbar">
     <button class="iconbtn" data-act="week" data-d="-1" aria-label="Previous week">${ICON.left}</button>
     <div class="title"><span class="eyebrow">Week ${isoWeek(mon)}${isThis ? " · This week" : ""}</span><b>${range}</b></div>
     ${isThis ? "" : `<button class="btn sm" data-act="week" data-d="0">Today</button>`}
     <button class="iconbtn" data-act="week" data-d="1" aria-label="Next week">${ICON.right}</button>
-  </div>
+  </div>`;
+  const body = `
   <div class="summary"><div class="big">${done}<small>/${active.length}</small></div><div class="meter">${meter}</div><div class="legend">${legend}</div></div>
   ${onboarding}${copyBtn}
   <div class="days">${days}</div>
   ${items.length ? `<p class="hint" style="margin:12px 4px 0">Drag a workout by its tag to move it, or hold it still to delete it.</p>` : ""}`;
+  return { bar, body };
 }
 function woCard(it) {
   const T = TYPES[it.type] || TYPES.strength;
@@ -1161,14 +1169,29 @@ function tplTypes() {
 const Car = (() => {
   /* only the page under the sport buttons slides; the buttons stay put and the highlight glides along */
   let ghosts = {}, busy = false;
-  const page = () => $("#tplPage");
-  const cur = () => ui.tplType || "strength";
-  const neighbours = () => { const l = tplTypes(), i = l.indexOf(cur()); return { prev: l[i - 1], next: l[i + 1] }; };
+  const CFG = {
+    templates: {
+      page: "#tplPage", cur: () => ui.tplType || "strength", html: t => tplPageHTML(t),
+      nb: () => { const l = tplTypes(), i = l.indexOf(ui.tplType || "strength"); return { prev: l[i - 1], next: l[i + 1] }; },
+      glide: (from, to, f, anim) => indicator(from, to, f, anim),
+      done: t => { ui.tplType = t; const v = page(); if (v) { v.style.transition = "none"; v.style.transform = ""; v.innerHTML = tplPageHTML(t); } $$(".tplsw .chip").forEach(c => c.classList.toggle("on", c.dataset.t === t)); indicator(t, null, 0, false); centre(true); },
+    },
+    plan: {
+      page: "#planPage", cur: () => ymd(ui.mon), html: k => planPageHTML(parseYmd(k)),
+      nb: () => ({ prev: ymd(addDays(ui.mon, -7)), next: ymd(addDays(ui.mon, 7)) }),
+      glide: () => {},
+      done: k => { ui.mon = parseYmd(k); const v = page(); if (v) { v.style.transition = "none"; v.style.transform = ""; } renderView(); },
+    },
+  };
+  const cfg = () => CFG[ui.tab] || CFG.templates;
+  const page = () => $(cfg().page);
+  const cur = () => cfg().cur();
+  const neighbours = () => cfg().nb();
   function ghost(t, side) {
     if (!t) return null; const key = side < 0 ? "prev" : "next";
     if (ghosts[key] && ghosts[key].dataset.t === t) return ghosts[key];
     const pg = page(), r = pg.getBoundingClientRect(), g = document.createElement("div");
-    g.className = "carghost"; g.dataset.t = t; g.innerHTML = tplPageHTML(t);
+    g.className = "carghost"; g.dataset.t = t; g.innerHTML = cfg().html(t);
     Object.assign(g.style, { top: r.top + "px", left: r.left + "px", width: r.width + "px" });
     document.body.appendChild(g); ghosts[key] = g; return g;
   }
@@ -1190,22 +1213,17 @@ const Car = (() => {
     if (ghosts.prev) { ghosts.prev.style.transition = tr; ghosts.prev.style.transform = `translate3d(${d - W}px,0,0)`; }
     if (ghosts.next) { ghosts.next.style.transition = tr; ghosts.next.style.transform = `translate3d(${d + W}px,0,0)`; }
     const n = neighbours(), to = d < 0 ? n.next : d > 0 ? n.prev : null;
-    indicator(cur(), to, Math.abs(d) / W, anim);
+    cfg().glide(cur(), to, Math.abs(d) / W, anim);
   }
   function centre(smooth) {
     const sw = $(".tplsw"), on = chipOf(cur()); if (!sw || !on) return;
     const left = Math.max(0, on.offsetLeft - (sw.clientWidth - on.offsetWidth) / 2);
     if (smooth) sw.scrollTo({ left, behavior: "smooth" }); else sw.scrollLeft = left;
   }
-  function finish(t) {
-    ui.tplType = t; const v = page();
-    if (v) { v.style.transition = "none"; v.style.transform = ""; v.innerHTML = tplPageHTML(t); }
-    clear(); $$(".tplsw .chip").forEach(c => c.classList.toggle("on", c.dataset.t === t));
-    indicator(t, null, 0, false); busy = false; centre(true);
-  }
+  function finish(t) { cfg().done(t); clear(); busy = false; }
   return {
     get busy() { return busy; },
-    sync() { if (!$(".tplsw")) return; indicator(cur(), null, 0, false); centre(false); },
+    sync() { if (ui.tab !== "templates" || !$(".tplsw")) return; indicator(cur(), null, 0, false); centre(false); },
     start() { const n = neighbours(); ghost(n.prev, -1); ghost(n.next, 1); },
     move(d) { const n = neighbours(); if ((d > 0 && !n.prev) || (d < 0 && !n.next)) d = d / 3.5; place(d, false); },
     end(d, vx) {
@@ -1218,13 +1236,14 @@ const Car = (() => {
     cancel() { place(0, true); setTimeout(() => { clear(); busy = false; }, 290); },
     to(t) {
       if (busy || !t || t === cur() || !page()) return;
-      const l = tplTypes(), dir = l.indexOf(t) > l.indexOf(cur()) ? 1 : -1;
+      const n = neighbours(), l = ui.tab === "templates" ? tplTypes() : null;
+      const dir = l ? (l.indexOf(t) > l.indexOf(cur()) ? 1 : -1) : (t === n.next ? 1 : -1);
       clear(); const g = ghost(t, dir); busy = true; place(0, false); void page().offsetWidth;
       requestAnimationFrame(() => {
         const W = innerWidth, tr = "transform .28s cubic-bezier(.2,.8,.2,1)";
         page().style.transition = tr; page().style.transform = `translate3d(${-dir * W}px,0,0)`;
         g.style.transition = tr; g.style.transform = "translate3d(0,0,0)";
-        indicator(cur(), t, 1, true);
+        cfg().glide(cur(), t, 1, true);
         setTimeout(() => finish(t), 290);
       });
     },
@@ -1235,14 +1254,16 @@ function switchTplType(t) { Car.to(t); }
   let sx = 0, sy = 0, lx = 0, lt = 0, vx = 0, ok = false, mode = null;
   document.addEventListener("touchstart", e => {
     ok = false; mode = null;
-    if (Car.busy || ui.tab !== "templates" || settings().swipeTpl === false || e.touches.length !== 1) return;
+    if (Car.busy || !(ui.tab === "templates" || ui.tab === "plan") || settings().swipeTpl === false || e.touches.length !== 1) return;
     if ($("#sheet") && $("#sheet").classList.contains("on")) return;
-    const t = e.target; if (!t.closest || t.closest("nav.tabs,header.top,#sheet,input,textarea,select")) return;
+    const t = e.target; if (!t.closest || t.closest("nav.tabs,header.top,#sheet,input,textarea,select,.tg")) return;
+    if (ui.tab === "plan" && !t.closest("#planPage")) return;
     const sc = t.closest(".chips,.tplsw"); if (sc && sc.scrollWidth > sc.clientWidth + 4) return;
     sx = lx = e.touches[0].clientX; sy = e.touches[0].clientY; lt = performance.now(); vx = 0; ok = true;
   }, { passive: true });
   document.addEventListener("touchmove", e => {
     if (!ok) return;
+    if (G && G.mode !== "pending") { if (mode === "x") Car.cancel(); ok = false; return; }
     const x = e.touches[0].clientX, dx = x - sx, dy = e.touches[0].clientY - sy;
     if (!mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; mode = Math.abs(dx) > Math.abs(dy) * 1.1 ? "x" : "y"; if (mode === "y") { ok = false; return; } sx = x; Car.start(); }
     e.preventDefault();
@@ -1636,7 +1657,7 @@ function openSettings() {
       </div></details>
       <div class="stack favtypes" style="gap:8px;padding:0 4px"><b>Activities when adding a workout</b><span class="muted" style="font-size:13px;margin-top:-4px">Pick your favourites; only these show up in the planner</span><div class="chips" style="flex-wrap:wrap">${Object.keys(TYPES).map(t => `<button class="chip${favTypes().includes(t) ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="favType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div></div>
       <button class="toggle" data-act="setFlag" data-k="solidHeader" style="text-align:left"><div><b>Solid header</b><div class="muted" style="font-size:13px">A solid background behind the top bar, so nothing shows through when you scroll</div></div><span class="sw${s.solidHeader ? " on" : ""}"></span></button>
-      <button class="toggle" data-act="setFlag" data-k="swipeTpl" style="text-align:left"><div><b>Swipe between sports</b><div class="muted" style="font-size:13px">In Workouts, swipe left or right to switch between Strength, Run, Intervals…</div></div><span class="sw${s.swipeTpl !== false ? " on" : ""}"></span></button>
+      <button class="toggle" data-act="setFlag" data-k="swipeTpl" style="text-align:left"><div><b>Swipe between pages</b><div class="muted" style="font-size:13px">Swipe left or right to change week in Plan, and sport in Workouts</div></div><span class="sw${s.swipeTpl !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="portrait" style="text-align:left"><div><b>Keep the app upright</b><div class="muted" style="font-size:13px">Stays in portrait when you turn your phone sideways</div></div><span class="sw${s.portrait !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
@@ -2376,7 +2397,7 @@ function toastUndo(msg, fn) {
 const A = {
   tab: d => { if (d.tab === "templates" && ui.tab !== "templates") ui.tplType = "strength"; ui.tab = d.tab; closeSheet(); renderView(); window.scrollTo(0, 0); },
   gotoLib: () => { ui.tab = "templates"; closeSheet(); renderView(); setTimeout(() => $("#lib")?.scrollIntoView({ behavior: "smooth" }), 30); },
-  week: d => { const n = +d.d; ui.mon = n === 0 ? mondayOf(new Date()) : addDays(ui.mon, 7 * n); renderView(); },
+  week: d => { const n = +d.d; if (n && $("#planPage") && settings().swipeTpl !== false && !Car.busy) { Car.to(ymd(addDays(ui.mon, 7 * n))); return; } ui.mon = n === 0 ? mondayOf(new Date()) : addDays(ui.mon, 7 * n); renderView(); },
   settings: () => openSettings(),
   closeSheet: () => closeSheet(),
   copyWeek: () => {

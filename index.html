@@ -706,17 +706,18 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 /* ---------- exercise library: name | muscle | equipment ---------- */
 const EQ = { B: "Barbell", D: "Dumbbell", M: "Machine", C: "Cable", W: "Bodyweight", K: "Kettlebell", R: "Band", O: "Other" };
-const MUSCLES = ["Chest", "Back", "Shoulders", "Biceps", "Triceps", "Forearms", "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Full body"];
+const MUSCLES = ["Chest", "Back", "Lower back", "Shoulders", "Biceps", "Triceps", "Forearms", "Quads", "Hamstrings", "Glutes", "Calves", "Core", "Full body"];
 const LIB_RAW = {
   Chest: "Bench press|B;Incline bench press|B;Decline bench press|B;Floor press|B;Dumbbell bench press|D;Incline dumbbell press|D;Decline dumbbell press|D;Dumbbell fly|D;Incline dumbbell fly|D;Dumbbell pullover|D;Chest press machine|M;Incline chest press machine|M;Pec deck|M;Smith machine bench press|M;Cable fly|C;Low-to-high cable fly|C;High-to-low cable fly|C;Push-up|W;Incline push-up|W;Decline push-up|W;Weighted push-up|W;Chest dip|W;Band chest press|R;Kettlebell floor press|K",
-  Back: "Deadlift|B;Trap bar deadlift|B;Rack pull|B;Barbell row|B;Pendlay row|B;T-bar row|B;Barbell shrug|B;Dumbbell row|D;Chest-supported dumbbell row|D;Dumbbell shrug|D;Renegade row|D;Pull-up|W;Chin-up|W;Weighted pull-up|W;Neutral-grip pull-up|W;Inverted row|W;Back extension|W;Superman|W;Lat pulldown|C;Close-grip lat pulldown|C;Single-arm lat pulldown|C;Seated cable row|C;Single-arm cable row|C;Straight-arm pulldown|C;Machine row|M;Assisted pull-up|M;Reverse hyperextension|M;Kettlebell row|K;Band lat pulldown|R",
+  Back: "Deadlift|B;Trap bar deadlift|B;Rack pull|B;Barbell row|B;Pendlay row|B;T-bar row|B;Barbell shrug|B;Dumbbell row|D;Chest-supported dumbbell row|D;Dumbbell shrug|D;Renegade row|D;Pull-up|W;Chin-up|W;Weighted pull-up|W;Neutral-grip pull-up|W;Inverted row|W;Lat pulldown|C;Close-grip lat pulldown|C;Single-arm lat pulldown|C;Seated cable row|C;Single-arm cable row|C;Straight-arm pulldown|C;Machine row|M;Assisted pull-up|M;Kettlebell row|K;Band lat pulldown|R",
+  "Lower back": "Back extension|W;Weighted back extension|O;45° back extension|M;Reverse hyperextension|M;Superman|W;Jefferson curl|B",
   Shoulders: "Overhead press|B;Push press|B;Seated barbell press|B;Upright row|B;Landmine press|B;Seated dumbbell shoulder press|D;Standing dumbbell press|D;Arnold press|D;Lateral raise|D;Seated lateral raise|D;Front raise|D;Rear delt fly|D;Y-raise|D;Cable lateral raise|C;Cable front raise|C;Face pull|C;Cable rear delt fly|C;Shoulder press machine|M;Lateral raise machine|M;Reverse pec deck|M;Handstand push-up|W;Pike push-up|W;Band pull-apart|R;Band face pull|R;Kettlebell overhead press|K;Kettlebell halo|K",
   Biceps: "Barbell curl|B;EZ-bar curl|B;Reverse curl|B;Drag curl|B;Dumbbell curl|D;Hammer curl|D;Incline dumbbell curl|D;Concentration curl|D;Spider curl|D;Zottman curl|D;Cable curl|C;Rope hammer curl|C;Bayesian cable curl|C;Preacher curl machine|M;EZ-bar preacher curl|B;Band curl|R;Chin-up hold|W",
   Triceps: "Close-grip bench press|B;Skull crusher|B;JM press|B;Dumbbell overhead extension|D;Dumbbell skull crusher|D;Triceps kickback|D;Triceps pushdown|C;Rope pushdown|C;Overhead cable extension|C;Single-arm cable extension|C;Dips|W;Bench dip|W;Diamond push-up|W;Assisted dip machine|M;Triceps extension machine|M;Band triceps extension|R",
   Forearms: "Wrist curl|B;Reverse wrist curl|B;Dumbbell wrist curl|D;Plate pinch|O;Dead hang|W;Wrist roller|O",
   Quads: "Back squat|B;Front squat|B;Pause squat|B;Box squat|B;Zercher squat|B;Barbell lunge|B;Barbell step-up|B;Goblet squat|D;Bulgarian split squat|D;Walking lunge|D;Reverse lunge|D;Dumbbell step-up|D;Dumbbell squat|D;Hack squat|M;Leg press|M;Single-leg leg press|M;Leg extension|M;Smith machine squat|M;Belt squat|M;Pendulum squat|M;Bodyweight squat|W;Pistol squat|W;Sissy squat|W;Jump squat|W;Wall sit|W;Cossack squat|W;Kettlebell goblet squat|K;Kettlebell front squat|K",
-  Hamstrings: "Romanian deadlift|B;Stiff-leg deadlift|B;Good morning|B;Dumbbell Romanian deadlift|D;Single-leg Romanian deadlift|D;Lying leg curl|M;Seated leg curl|M;Standing leg curl|M;Glute-ham raise|M;Nordic curl|W;Slider leg curl|W;Cable pull-through|C;Kettlebell Romanian deadlift|K",
-  Glutes: "Hip thrust|B;Sumo deadlift|B;Barbell glute bridge|B;Dumbbell hip thrust|D;Curtsy lunge|D;Glute bridge|W;Single-leg glute bridge|W;Single-leg hip thrust|W;Frog pump|W;Donkey kick|W;Fire hydrant|W;Cable kickback|C;Cable hip abduction|C;Hip abduction machine|M;Hip adduction machine|M;Glute kickback machine|M;Banded lateral walk|R;Banded clamshell|R;Kettlebell swing|K;Kettlebell sumo deadlift|K",
+  Hamstrings: "Romanian deadlift|B;Stiff-leg deadlift|B;Good morning|B;Dumbbell Romanian deadlift|D;Single-leg Romanian deadlift|D;Lying leg curl|M;Seated leg curl|M;Standing leg curl|M;Glute-ham raise|M;Nordic curl|W;Slider leg curl|W;Kettlebell Romanian deadlift|K",
+  Glutes: "Hip thrust|B;Sumo deadlift|B;Barbell glute bridge|B;Dumbbell hip thrust|D;Curtsy lunge|D;Glute bridge|W;Single-leg glute bridge|W;Single-leg hip thrust|W;Frog pump|W;Donkey kick|W;Fire hydrant|W;Cable kickback|C;Cable pull-through|C;Cable hip abduction|C;Hip abduction machine|M;Hip adduction machine|M;Glute kickback machine|M;Banded lateral walk|R;Banded clamshell|R;Kettlebell swing|K;Kettlebell sumo deadlift|K",
   Calves: "Standing calf raise|M;Seated calf raise|M;Leg press calf raise|M;Smith machine calf raise|M;Dumbbell calf raise|D;Single-leg calf raise|W;Tibialis raise|W",
   Core: "Plank|W;Side plank|W;Hanging leg raise|W;Hanging knee raise|W;Toes-to-bar|W;Crunch|W;Bicycle crunch|W;Reverse crunch|W;Decline sit-up|W;Russian twist|W;Dead bug|W;Bird dog|W;Mountain climber|W;V-up|W;Hollow hold|W;L-sit|W;Dragon flag|W;Flutter kick|W;Ab wheel rollout|O;Cable crunch|C;Pallof press|C;Cable woodchopper|C;Ab crunch machine|M;Captain's chair leg raise|M;Weighted plank|O;Kettlebell windmill|K;Landmine rotation|B",
   "Full body": "Power clean|B;Hang clean|B;Clean and jerk|B;Snatch|B;Thruster|B;Barbell complex|B;Dumbbell thruster|D;Dumbbell snatch|D;Man maker|D;Farmer's carry|D;Suitcase carry|D;Kettlebell clean|K;Kettlebell snatch|K;Kettlebell clean and press|K;Turkish get-up|K;Burpee|W;Box jump|W;Bear crawl|W;Jumping jack|W;Sled push|O;Sled pull|O;Battle ropes|O;Wall ball|O;Rowing machine sprint|M;Assault bike sprint|M;Sandbag carry|O;Tire flip|O",
@@ -1991,17 +1992,33 @@ function finishLive() {
   if (prs.length) setTimeout(() => celebrate("New PR: " + prs.join(", ")), 250);
 }
 /* ---------- muscle map ---------- */
-const KW = [[/leg curl|romanian|stiff-leg|hamstring|nordic|good morning/, "Hamstrings"], [/calf/, "Calves"], [/hip thrust|glute|bridge|kickback|abduct/, "Glutes"], [/squat|lunge|leg press|leg extension|step-up/, "Quads"], [/tricep|pushdown|skull|dip|kickback|extension/, "Triceps"], [/curl/, "Biceps"], [/bench|chest|fly|push-up|pec/, "Chest"], [/row|pull|lat |pulldown|deadlift|chin|shrug/, "Back"], [/shoulder|overhead|lateral|delt|press|raise|face pull/, "Shoulders"], [/plank|crunch|abs|core|sit-up|leg raise|twist/, "Core"], [/wrist|grip|forearm/, "Forearms"]];
+const KW = [[/back extension|hyperextension|superman|jefferson/, "Lower back"], [/leg curl|romanian|stiff-leg|hamstring|nordic|good morning/, "Hamstrings"], [/calf/, "Calves"], [/hip thrust|glute|bridge|kickback|abduct/, "Glutes"], [/squat|lunge|leg press|leg extension|step-up/, "Quads"], [/tricep|pushdown|skull|dip|kickback|extension/, "Triceps"], [/curl/, "Biceps"], [/bench|chest|fly|push-up|pec/, "Chest"], [/row|pull|lat |pulldown|deadlift|chin|shrug/, "Back"], [/shoulder|overhead|lateral|delt|press|raise|face pull/, "Shoulders"], [/plank|crunch|abs|core|sit-up|leg raise|twist/, "Core"], [/wrist|grip|forearm/, "Forearms"]];
 function muscleOf(name) {
   const lib = LIB_BY[key(name)]; if (lib) return lib.m;
   const n = key(name); for (const [re, m] of KW) if (re.test(n)) return m; return null;
 }
+const SECONDARY = {
+  "back extension": { Glutes: .5, Hamstrings: .5 }, "weighted back extension": { Glutes: .5, Hamstrings: .5 }, "45° back extension": { Glutes: .5, Hamstrings: .5 },
+  "reverse hyperextension": { Glutes: .5, Hamstrings: .5 }, "superman": { Glutes: .25 }, "jefferson curl": { Hamstrings: .5 },
+  "deadlift": { "Lower back": .5, Glutes: .5, Hamstrings: .5 }, "trap bar deadlift": { "Lower back": .5, Glutes: .5, Quads: .5 }, "rack pull": { "Lower back": .5, Glutes: .5 },
+  "sumo deadlift": { "Lower back": .5, Hamstrings: .5, Quads: .5 }, "kettlebell sumo deadlift": { Hamstrings: .5, Quads: .5 },
+  "romanian deadlift": { Glutes: .5, "Lower back": .5 }, "stiff-leg deadlift": { Glutes: .5, "Lower back": .5 }, "good morning": { Glutes: .5, "Lower back": .5 },
+  "dumbbell romanian deadlift": { Glutes: .5, "Lower back": .25 }, "single-leg romanian deadlift": { Glutes: .5 }, "kettlebell romanian deadlift": { Glutes: .5, "Lower back": .25 },
+  "kettlebell swing": { Hamstrings: .5, "Lower back": .25 }, "cable pull-through": { Hamstrings: .5 }, "hip thrust": { Hamstrings: .25 },
+  "barbell row": { Biceps: .5, "Lower back": .25 }, "pendlay row": { Biceps: .5, "Lower back": .25 }, "t-bar row": { Biceps: .5 }, "dumbbell row": { Biceps: .5 },
+  "seated cable row": { Biceps: .5 }, "lat pulldown": { Biceps: .5 }, "pull-up": { Biceps: .5 }, "chin-up": { Biceps: .5 }, "weighted pull-up": { Biceps: .5 }, "neutral-grip pull-up": { Biceps: .5 },
+  "bench press": { Triceps: .5, Shoulders: .5 }, "incline bench press": { Triceps: .5, Shoulders: .5 }, "dumbbell bench press": { Triceps: .5, Shoulders: .5 }, "incline dumbbell press": { Triceps: .5, Shoulders: .5 },
+  "push-up": { Triceps: .5, Shoulders: .25 }, "chest dip": { Triceps: .5 }, "dips": { Chest: .5 }, "close-grip bench press": { Chest: .5 },
+  "overhead press": { Triceps: .5 }, "push press": { Triceps: .5, Quads: .25 }, "seated dumbbell shoulder press": { Triceps: .5 },
+  "back squat": { Glutes: .5, "Lower back": .25 }, "front squat": { Glutes: .5 }, "goblet squat": { Glutes: .5 }, "bulgarian split squat": { Glutes: .5 }, "walking lunge": { Glutes: .5 },
+  "reverse lunge": { Glutes: .5 }, "barbell lunge": { Glutes: .5 }, "leg press": { Glutes: .5 }, "hack squat": { Glutes: .5 }, "dumbbell step-up": { Glutes: .5 }, "barbell step-up": { Glutes: .5 },
+};
 function muscleSets(from, to) {
   const c = {};
   sessions().filter(s => s.endedAt >= from && s.endedAt < to).forEach(s => (s.exercises || []).forEach(e => {
     const m = muscleOf(e.name); if (!m) return; const n = (e.sets || []).filter(isWork).length;
     if (m === "Full body") ["Quads", "Glutes", "Back", "Shoulders", "Core"].forEach(x => { c[x] = (c[x] || 0) + n / 2; });
-    else c[m] = (c[m] || 0) + n;
+    else { c[m] = (c[m] || 0) + n; const sec = SECONDARY[key(e.name)]; if (sec) Object.keys(sec).forEach(x => { c[x] = (c[x] || 0) + n * sec[x]; }); }
   }));
   return c;
 }
@@ -2037,7 +2054,7 @@ const MUSCLE_SHAPES = {
     ["Back", [[80, 44], [72, 50], [62, 55], [56, 60], [66, 66], [74, 80], [80, 98]]],
     ["Shoulders", [[57, 59], [47, 61], [40, 70], [39, 84], [44, 88], [50, 80], [56, 70]]],
     ["Back", [[72, 68], [62, 66], [55, 74], [54, 90], [58, 108], [66, 124], [73, 118], [76, 100], [76, 82]]],
-    ["Back", [[79, 112], [76, 120], [74, 134], [75, 146], [79, 149]]],
+    ["Lower back", [[79, 106], [74, 112], [71, 126], [71, 140], [75, 148], [79, 149]]],
     ["Triceps", [[46, 90], [41, 96], [38, 108], [39, 121], [44, 125], [48, 114], [50, 98]]],
     ["Forearms", [[43, 128], [37, 134], [33, 148], [30, 164], [34, 168], [39, 156], [43, 140], [46, 130]]],
     ["Glutes", [[79, 152], [68, 150], [59, 158], [56, 172], [60, 186], [70, 191], [79, 188]]],
@@ -2046,7 +2063,7 @@ const MUSCLE_SHAPES = {
   ],
 };
 const THUMB_VIEW = { Chest: ["f", "14 44 132 132"], Shoulders: ["f", "10 40 140 140"], Biceps: ["f", "12 52 136 136"], Forearms: ["f", "6 88 148 148"], Core: ["f", "22 70 116 116"],
-  Quads: ["f", "14 150 132 132"], Calves: ["b", "18 214 124 124"], Back: ["b", "10 34 140 140"], Triceps: ["b", "12 50 136 136"], Hamstrings: ["b", "14 160 132 132"], Glutes: ["b", "14 120 132 132"],
+  Quads: ["f", "14 150 132 132"], Calves: ["b", "18 214 124 124"], Back: ["b", "10 34 140 140"], Triceps: ["b", "12 50 136 136"], Hamstrings: ["b", "14 160 132 132"], Glutes: ["b", "14 120 132 132"], "Lower back": ["b", "16 70 128 128"],
   "Full body": ["f", "-10 22 180 180"], none: ["f", "-10 22 180 180"] };
 let thumbsReady = false;
 function ensureThumbDefs() {

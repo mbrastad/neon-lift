@@ -36,7 +36,7 @@
 *{box-sizing:border-box}
 html,body{height:100%}
 body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.45;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--bg)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:calc(env(safe-area-inset-top,0px) + 1px);z-index:30;background:var(--bg)}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
   background:radial-gradient(60% 40% at 100% 0%,rgba(var(--cyan-rgb),.10),transparent 70%),radial-gradient(50% 35% at 0% 100%,rgba(var(--pink-rgb),.08),transparent 70%)}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -448,7 +448,7 @@ body.dm-ex .lex .h .exth{width:30px;height:30px}
 .imgplaces .chips{display:flex;flex-wrap:wrap;gap:8px}
 .imgplaces .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-weight:600;font-size:14px}
 .imgplaces .chip.on{border-color:var(--cyan);color:var(--fg);background:rgba(var(--cyan-rgb),.12);box-shadow:0 0 12px rgba(var(--cyan-rgb),.25)}
-header.top::before{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 50vw);width:100vw;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg) 75%,rgba(var(--bg-rgb),0))}
+header.top::before{content:"";position:absolute;top:calc(-1 * env(safe-area-inset-top,0px) - 4px);bottom:0;left:calc(50% - 50vw);width:100vw;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg) 75%,rgba(var(--bg-rgb),0))}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}

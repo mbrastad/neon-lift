@@ -488,6 +488,10 @@ body.dm-plan .wo .tg.ic .ticon{width:15px;height:15px}
 .ivlist{--c:#00E5B0}
 .ivlist>div{border-left-color:var(--c)}
 .ivlist b{color:var(--c)}
+@keyframes slideL{from{opacity:.3;transform:translateX(36px)}to{opacity:1;transform:none}}
+@keyframes slideR{from{opacity:.3;transform:translateX(-36px)}to{opacity:1;transform:none}}
+#view.slide-l{animation:slideL .22s ease-out}
+#view.slide-r{animation:slideR .22s ease-out}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -939,7 +943,7 @@ const Sync = {
 };
 
 /* ---------- data access ---------- */
-const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true, typeIcons: true }, Store.raw("settings") || {});
+const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true, typeIcons: true, swipeTpl: true }, Store.raw("settings") || {});
 const templates = () => (Store.raw("templates") || { list: [] }).list || [];
 function saveTemplates(list) { Store.put("templates", { list }); }
 function weekDoc(mon) { return Store.get(weekId(mon)) || { items: [] }; }
@@ -1132,9 +1136,36 @@ function exListHTML(ex) {
     return `<li>${exThumb(e.name, "cards")}<b>${inSS ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span class="mono">${esc(exSummary(e))}</span></li>`;
   }).join("");
 }
-function tplSwitch() {
+function tplTypes() {
   const cur = ui.tplType || "strength", favs = favTypes(), have = new Set(runTemplates().map(t => t.type));
-  const types = Object.keys(TYPES).filter(t => t !== "rest" && (t === "strength" || favs.includes(t) || have.has(t) || t === cur));
+  return Object.keys(TYPES).filter(t => t !== "rest" && (t === "strength" || favs.includes(t) || have.has(t) || t === cur));
+}
+function switchTplType(t, dir) {
+  if (!t || t === (ui.tplType || "strength")) return;
+  ui.tplType = t; renderView();
+  const v = $("#view"); if (dir && v) { v.classList.remove("slide-l", "slide-r"); void v.offsetWidth; v.classList.add(dir > 0 ? "slide-l" : "slide-r"); }
+  const on = $(".tplsw .chip.on"); if (on) on.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" });
+}
+(() => {
+  let sx = 0, sy = 0, st = 0, ok = false;
+  document.addEventListener("touchstart", e => {
+    ok = false;
+    if (ui.tab !== "templates" || settings().swipeTpl === false || e.touches.length !== 1) return;
+    if ($("#sheet") && $("#sheet").classList.contains("on")) return;
+    const t = e.target; if (!t.closest || t.closest("nav.tabs,header.top,#sheet,input,textarea,select")) return;
+    const sc = t.closest(".chips,.tplsw"); if (sc && sc.scrollWidth > sc.clientWidth + 4) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); ok = true;
+  }, { passive: true });
+  document.addEventListener("touchend", e => {
+    if (!ok) return; ok = false;
+    const c = e.changedTouches[0], dx = c.clientX - sx, dy = c.clientY - sy;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.6 || Date.now() - st > 800) return;
+    const list = tplTypes(), i = list.indexOf(ui.tplType || "strength");
+    const next = list[i + (dx < 0 ? 1 : -1)]; if (next) { switchTplType(next, dx < 0 ? 1 : -1); window.scrollTo(0, 0); }
+  }, { passive: true });
+})();
+function tplSwitch() {
+  const cur = ui.tplType || "strength", types = tplTypes();
   return `<div class="tplsw">${types.map(t => `<button class="chip${cur === t ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="tplType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div>`;
 }
 function rtSummary(t) {
@@ -1512,6 +1543,7 @@ function openSettings() {
       <button class="toggle" data-act="setFlag" data-k="typeIcons" style="text-align:left"><div><b>Activity icons</b><div class="muted" style="font-size:13px">Icons instead of letter codes (STR, RUN…) on your workouts</div></div><span class="sw${s.typeIcons !== false ? " on" : ""}"></span></button>
       </div></details>
       <div class="stack favtypes" style="gap:8px;padding:0 4px"><b>Activities when adding a workout</b><span class="muted" style="font-size:13px;margin-top:-4px">Pick your favourites; only these show up in the planner</span><div class="chips" style="flex-wrap:wrap">${Object.keys(TYPES).map(t => `<button class="chip${favTypes().includes(t) ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="favType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div></div>
+      <button class="toggle" data-act="setFlag" data-k="swipeTpl" style="text-align:left"><div><b>Swipe between sports</b><div class="muted" style="font-size:13px">In Workouts, swipe left or right to switch between Strength, Run, Intervals…</div></div><span class="sw${s.swipeTpl !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="portrait" style="text-align:left"><div><b>Keep the app upright</b><div class="muted" style="font-size:13px">Stays in portrait when you turn your phone sideways</div></div><span class="sw${s.portrait !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
@@ -2300,7 +2332,7 @@ const A = {
   ivAdd: () => { const rt = !!$("#rtName"); rt ? syncRtDraft() : syncWoDraft(); const it = rt ? ui.draftRt : ui.draftWo.it; const bl = readBlocks(); const last = bl[bl.length - 1];
     it.blocks = bl.filter(b => b.m || b.sec).concat([last ? Object.assign({}, last) : { reps: "", rest: 0 }]); const sc = $("#sheet").scrollTop; rt ? renderRtplEditor() : renderWorkoutEditor(); $("#sheet").scrollTop = sc; },
   ivDel: d => { const rt = !!$("#rtName"); rt ? syncRtDraft() : syncWoDraft(); const it = rt ? ui.draftRt : ui.draftWo.it; const bl = readBlocks(); bl.splice(+d.i, 1); it.blocks = bl.filter(b => b.m || b.sec); const sc = $("#sheet").scrollTop; rt ? renderRtplEditor() : renderWorkoutEditor(); $("#sheet").scrollTop = sc; },
-  tplType: d => { ui.tplType = d.t; renderView(); },
+  tplType: d => { const l = tplTypes(); switchTplType(d.t, l.indexOf(d.t) - l.indexOf(ui.tplType || "strength")); },
   newRtpl: () => openRtplEditor(null),
   editRtpl: d => { const t = runTemplates().find(x => x.id === d.id); if (t) openRtplEditor(t); },
   saveRtpl: () => {

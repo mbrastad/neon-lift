@@ -449,6 +449,16 @@ body.dm-ex .lex .h .exth{width:30px;height:30px}
 .imgplaces .chip{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line2);background:var(--panel);color:var(--muted);font-weight:600;font-size:14px}
 .imgplaces .chip.on{border-color:var(--cyan);color:var(--fg);background:rgba(var(--cyan-rgb),.12);box-shadow:0 0 12px rgba(var(--cyan-rgb),.25)}
 header.top::before{content:"";position:absolute;top:calc(-1 * env(safe-area-inset-top,0px) - 4px);bottom:0;left:calc(50% - 50vw);width:100vw;z-index:-1;pointer-events:none;background:linear-gradient(var(--bg) 75%,rgba(var(--bg-rgb),0))}
+.ticon{width:18px;height:18px;display:block}
+.wo .tg.ic .ticon{width:22px;height:22px;filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 70%,transparent))}
+body.dm-plan .wo .tg.ic .ticon{width:15px;height:15px}
+.dtype .ticon{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:2px}
+[data-act="woType"] small .ticon{width:20px;height:20px;margin:0 auto 2px;color:var(--c);filter:drop-shadow(0 0 4px color-mix(in srgb,var(--c) 60%,transparent))}
+.favtypes .chip{display:inline-flex;align-items:center;gap:6px}
+.favtypes .chip .ticon{width:16px;height:16px}
+.favtypes .chip.on{border-color:var(--c);color:var(--fg);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.favtypes .chip:not(.on) .ticon{opacity:.5}
+:root[data-theme="paper"] .ticon{filter:none!important}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -571,6 +581,19 @@ const TYPES = {
   sport: { label: "Sport", code: "SPT", c: "var(--green)" },
   rest: { label: "Rest", code: "RST", c: "var(--rest)" },
 };
+const TYPE_ICON = {
+  strength: '<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/>',
+  run: '<circle cx="14.5" cy="4.5" r="2"/><path d="M7 21l3.2-5.5 3.3 2.2V21M5.5 11.5l3.2-3 4.3.8 2 3.2 3.5 1M10.2 15.5l1.6-6"/>',
+  swim: '<circle cx="16.5" cy="7.5" r="2"/><path d="M3.5 13l5.5-3.5 4 3M2 17.5c2 0 2-1.5 4-1.5s2 1.5 4 1.5 2-1.5 4-1.5 2 1.5 4 1.5 2-1.5 4-1.5"/>',
+  bike: '<circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="M6 16l4-7h5.5L18 16M10 9l2.5 7H6M13.5 5.5h2.5"/>',
+  cardio: '<path d="M2.5 12h4.5l2.2-4.5 3.6 9 2.2-4.5h6.5"/>',
+  mobility: '<circle cx="12" cy="4.8" r="2"/><path d="M3.5 9.5l8.5 2.5 8.5-2.5M12 12v4l-4.5 4.5M12 16l4.5 4.5"/>',
+  sport: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17M3.5 12h17M6 6c2.8 3 2.8 9 0 12M18 6c-2.8 3-2.8 9 0 12"/>',
+  rest: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+};
+function typeIcon(t) { return `<svg class="ticon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TYPE_ICON[t] || TYPE_ICON.cardio}</svg>`; }
+const useIcons = () => settings().typeIcons !== false;
+function favTypes() { const f = settings().favTypes; return Array.isArray(f) && f.length ? f.filter(t => TYPES[t]) : Object.keys(TYPES); }
 const SET_TYPES = { "": "Working set", W: "Warm-up", D: "Drop set", F: "To failure" };
 const SET_CYCLE = ["", "W", "D", "F"];
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -844,7 +867,7 @@ const Sync = {
 };
 
 /* ---------- data access ---------- */
-const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true }, Store.raw("settings") || {});
+const settings = () => Object.assign({ rest: 120, sound: true, vibrate: true, haptics: true, tapSound: false, lockTimer: false, theme: "neon", exImages: true, portrait: true, typeIcons: true }, Store.raw("settings") || {});
 const templates = () => (Store.raw("templates") || { list: [] }).list || [];
 function saveTemplates(list) { Store.put("templates", { list }); }
 function weekDoc(mon) { return Store.get(weekId(mon)) || { items: [] }; }
@@ -1024,7 +1047,7 @@ function viewPlan() {
 function woCard(it) {
   const T = TYPES[it.type] || TYPES.strength;
   return `<div class="wo${it.done ? " done" : ""}" style="--c:${T.c}" role="button" tabindex="0" data-act="openWorkout" data-id="${esc(it.id)}">
-    <span class="tg">${T.code}</span>
+    <span class="tg${useIcons() ? " ic" : ""}">${useIcons() ? typeIcon(it.type) : T.code}</span>
     <span class="info"><b>${esc(it.title || T.label)}</b><span>${esc(woSubtitle(it))}</span></span>
     <button class="chk${ui.justDone === it.id ? " pop" : ""}" data-act="toggleDone" data-id="${esc(it.id)}" aria-label="${it.done ? "Mark not done" : "Mark done"}">${ICON.check}</button>
   </div>`;
@@ -1243,7 +1266,8 @@ function openWorkoutEditor(mon, day, existing, presetTpl) {
 function renderWorkoutEditor() {
   const { mon, it, isNew } = ui.draftWo;
   const tpls = templates();
-  const typeBtns = Object.keys(TYPES).map(t => `<button style="--c:${TYPES[t].c}" class="${it.type === t ? "on" : ""}" data-act="woType" data-t="${t}"><small>${TYPES[t].code}</small>${TYPES[t].label}</button>`).join("");
+  const favs = favTypes(), shown = Object.keys(TYPES).filter(t => favs.includes(t) || t === it.type);
+  const typeBtns = shown.map(t => `<button style="--c:${TYPES[t].c}" class="${it.type === t ? "on" : ""}" data-act="woType" data-t="${t}"><small>${useIcons() ? typeIcon(t) : TYPES[t].code}</small>${TYPES[t].label}</button>`).join("");
   const dayOpts = DAYS.map((d, i) => `<option value="${i}" ${i === it.day ? "selected" : ""}>${d} ${addDays(mon, i).getDate()} ${MONTHS[addDays(mon, i).getMonth()]}</option>`).join("");
   let body = "";
   if (it.type === "strength") {
@@ -1314,7 +1338,7 @@ function refreshDetail(first) {
   if (sess) acts.splice(0, 0, `<button class="btn primary block" data-act="cardOpen" data-id="${esc(it.sessionId)}">Summary card</button>`);
   if (sess) acts.push(`<button class="btn ghost block" data-act="detailLogDelAsk">Delete the logged sets only</button><div id="logDelConfirm"></div>`);
   const html = `${sheetHead(esc(it.title || T.label), `${DAYS[it.day]} ${date.getDate()} ${MONTHS[date.getMonth()]}`)}
-    <div class="stack"><div class="row"><span class="dtype" style="--c:${T.c}">${T.code} · ${T.label.toUpperCase()}</span>${it.done ? '<span class="dtype" style="--c:var(--green)">DONE</span>' : ""}</div>${startBtn}${body}${acts.join("")}</div>`;
+    <div class="stack"><div class="row"><span class="dtype" style="--c:${T.c}">${useIcons() ? typeIcon(it.type) : T.code + " ·"} ${T.label.toUpperCase()}</span>${it.done ? '<span class="dtype" style="--c:var(--green)">DONE</span>' : ""}</div>${startBtn}${body}${acts.join("")}</div>`;
   if (first) openSheet("detail", html); else { $("#sheetIn").innerHTML = '<div class="grab"></div>' + html; }
   sheetKind = "detail";
 }
@@ -1341,6 +1365,8 @@ function openSettings() {
       <div class="stack" style="gap:8px"><b>Theme</b><div class="themes">${[0, 1].map(L => `<div class="grp">${L ? "Light" : "Dark"}</div>` + THEME_LIST.filter(x => !!x[5] === !!L).map(([k, n, bg, a1, a2]) => `<button data-act="setTheme" data-t="${k}" class="${(s.theme || "neon") === k ? "on" : ""}"><span class="sw2" style="background:linear-gradient(135deg,${bg} 0 45%,${a1} 45% 72%,${a2} 72%)"></span>${n}</button>`).join("")).join("")}</div></div>
       <button class="toggle" data-act="setFlag" data-k="exImages" style="text-align:left"><div><b>Exercise images</b><div class="muted" style="font-size:13px">A small figure next to each exercise showing the muscle it trains</div></div><span class="sw${s.exImages !== false ? " on" : ""}"></span></button>
       <div class="imgplaces" id="imgPlaces"${s.exImages === false ? " hidden" : ""}><span class="muted" style="font-size:13px">Show them in</span><div class="chips">${IMG_PLACES.map(([k, n]) => `<button class="chip${s.exImgOff && s.exImgOff[k] ? "" : " on"}" data-act="imgPlace" data-p="${k}">${n}</button>`).join("")}</div></div>
+      <button class="toggle" data-act="setFlag" data-k="typeIcons" style="text-align:left"><div><b>Activity icons</b><div class="muted" style="font-size:13px">Icons instead of letter codes (STR, RUN…) on your workouts</div></div><span class="sw${s.typeIcons !== false ? " on" : ""}"></span></button>
+      <div class="stack favtypes" style="gap:8px;padding:0 4px"><b>Activities when adding a workout</b><span class="muted" style="font-size:13px;margin-top:-4px">Pick your favourites; only these show up in the planner</span><div class="chips" style="flex-wrap:wrap">${Object.keys(TYPES).map(t => `<button class="chip${favTypes().includes(t) ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="favType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div></div>
       <button class="toggle" data-act="setFlag" data-k="portrait" style="text-align:left"><div><b>Keep the app upright</b><div class="muted" style="font-size:13px">Stays in portrait when you turn your phone sideways</div></div><span class="sw${s.portrait !== false ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="sound" style="text-align:left"><div><b>Sound when rest ends</b><div class="muted" style="font-size:13px">Three beeps</div></div><span class="sw${s.sound ? " on" : ""}"></span></button>
       <button class="toggle" data-act="setFlag" data-k="vibrate" style="text-align:left"><div><b>Vibrate when rest ends</b><div class="muted" style="font-size:13px">On phones that allow it</div></div><span class="sw${s.vibrate ? " on" : ""}"></span></button>
@@ -2262,7 +2288,12 @@ const A = {
     s.exImgOff = off; Store.put("settings", s); el.classList.toggle("on", !off[d.p]); renderView(); if (live) renderLive();
   },
   setTheme: d => { const s = settings(); s.theme = d.t; Store.put("settings", s); applyTheme(d.t); document.querySelectorAll(".themes button").forEach(b => b.classList.toggle("on", b.dataset.t === d.t)); },
-  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { const ip = $("#imgPlaces"); if (ip) ip.hidden = !s.exImages; renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); },
+  setFlag: (d, el) => { const s = settings(); s[d.k] = !s[d.k]; Store.put("settings", s); el.querySelector(".sw").classList.toggle("on", s[d.k]); if (d.k === "exImages") { const ip = $("#imgPlaces"); if (ip) ip.hidden = !s.exImages; renderView(); if (live) renderLive(); } if (d.k === "portrait") applyOrientation(); if (d.k === "typeIcons") renderView(); },
+  favType: (d, el) => {
+    const s = settings(); let f = favTypes().slice();
+    if (f.includes(d.t)) { if (f.length === 1) { toast("Keep at least one activity"); return; } f = f.filter(x => x !== d.t); } else f.push(d.t);
+    s.favTypes = Object.keys(TYPES).filter(t => f.includes(t)); Store.put("settings", s); el.classList.toggle("on", f.includes(d.t));
+  },
   testAlert: () => { ensureAudio(); restAlert(); },
   progEx: d => { ui.progEx = d.name; renderView(); },
   progMetric: d => { ui.progMetric = d.m; renderView(); },

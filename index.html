@@ -492,7 +492,7 @@ body.dm-plan .wo .tg.ic .ticon{width:15px;height:15px}
 @keyframes slideR{from{opacity:.3;transform:translateX(-36px)}to{opacity:1;transform:none}}
 #view.slide-l{animation:slideL .26s cubic-bezier(.2,.8,.2,1)}
 #view.slide-r{animation:slideR .26s cubic-bezier(.2,.8,.2,1)}
-body{overflow-x:hidden}
+body{overflow-x:clip}
 .chip svg{width:16px;height:16px;flex:none}
 .chip.on[data-act="quickSave"]{border-color:var(--c);color:var(--c);background:color-mix(in srgb,var(--c) 12%,var(--panel))}
 .chips .chip:has(svg){display:inline-flex;align-items:center;gap:6px}

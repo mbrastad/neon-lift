@@ -499,6 +499,11 @@ body{overflow-x:hidden}
 .carghost{position:fixed;z-index:5;pointer-events:none;will-change:transform}
 body.solid-head header.top{margin-bottom:14px}
 body.solid-head header.top::before{bottom:-14px;background:linear-gradient(var(--bg) calc(100% - 14px),rgba(var(--bg-rgb),0))}
+.tplsw{position:relative}
+.tplsw .tplind{position:absolute;left:0;top:2px;height:40px;border-radius:99px;border:1px solid var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--c) 30%,transparent);pointer-events:none;z-index:1}
+.tplsw .chip.on{border-color:var(--line2)!important;background:var(--panel)!important;box-shadow:none!important;color:inherit!important}
+.tplsw .chip.lit{color:var(--fg)!important}
+#tplPage{will-change:transform;display:flow-root}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -1072,6 +1077,7 @@ function renderView() {
   if (!Store.ready) { v.innerHTML = '<div class="loading">Loading your training…</div>'; return; }
   const scroll = window.scrollY;
   v.innerHTML = ui.tab === "plan" ? viewPlan() : ui.tab === "templates" ? viewTemplates() : viewProgress();
+  if (ui.tab === "templates") { try { Car.sync(); } catch (e) {} }
   if (ui.tab === "progress") mountChart();
   window.scrollTo(0, scroll);
 }
@@ -1150,52 +1156,74 @@ function tplTypes() {
 }
 /* sport carousel: the neighbouring pages are rendered beside the current one and move with the finger */
 const Car = (() => {
+  /* only the page under the sport buttons slides; the buttons stay put and the highlight glides along */
   let ghosts = {}, busy = false;
-  const view = () => $("#view");
-  const htmlFor = t => { const c = ui.tplType; ui.tplType = t; let h = ""; try { h = viewTemplates(); } finally { ui.tplType = c; } return h; };
-  const neighbours = () => { const l = tplTypes(), i = l.indexOf(ui.tplType || "strength"); return { prev: l[i - 1], next: l[i + 1] }; };
+  const page = () => $("#tplPage");
+  const cur = () => ui.tplType || "strength";
+  const neighbours = () => { const l = tplTypes(), i = l.indexOf(cur()); return { prev: l[i - 1], next: l[i + 1] }; };
   function ghost(t, side) {
     if (!t) return null; const key = side < 0 ? "prev" : "next";
     if (ghosts[key] && ghosts[key].dataset.t === t) return ghosts[key];
-    const r = view().getBoundingClientRect(), g = document.createElement("div");
-    g.className = "carghost"; g.dataset.t = t; g.innerHTML = htmlFor(t);
-    const cs = getComputedStyle(view());
-    Object.assign(g.style, { top: r.top + "px", left: r.left + "px", width: r.width + "px", boxSizing: "border-box", padding: cs.padding });
-    const f1 = view().firstElementChild; if (f1) { const off = f1.getBoundingClientRect().top - r.top; requestAnimationFrame(() => { const f2 = g.firstElementChild; if (f2) { const d = off - (f2.getBoundingClientRect().top - g.getBoundingClientRect().top); if (Math.abs(d) > .5) g.style.top = (r.top + d) + "px"; } }); }
-    document.body.appendChild(g); centreChip(g); ghosts[key] = g; return g;
+    const pg = page(), r = pg.getBoundingClientRect(), g = document.createElement("div");
+    g.className = "carghost"; g.dataset.t = t; g.innerHTML = tplPageHTML(t);
+    Object.assign(g.style, { top: r.top + "px", left: r.left + "px", width: r.width + "px" });
+    document.body.appendChild(g); ghosts[key] = g; return g;
   }
   function clear() { Object.values(ghosts).forEach(g => g && g.remove()); ghosts = {}; }
+  const chipOf = t => $(`.tplsw .chip[data-t="${t}"]`);
+  function indicator(from, to, f, anim) {
+    const ind = $(".tplsw .tplind"), a = chipOf(from), b = to ? chipOf(to) : null; if (!ind || !a) return;
+    f = b ? Math.max(0, Math.min(1, f)) : 0;
+    const x = a.offsetLeft + ((b ? b.offsetLeft : a.offsetLeft) - a.offsetLeft) * f;
+    const w = a.offsetWidth + ((b ? b.offsetWidth : a.offsetWidth) - a.offsetWidth) * f;
+    ind.style.transition = anim ? "transform .28s cubic-bezier(.2,.8,.2,1), width .28s cubic-bezier(.2,.8,.2,1)" : "none";
+    ind.style.transform = `translateX(${x}px)`; ind.style.width = w + "px";
+    ind.style.setProperty("--c", TYPES[f > .5 && b ? to : from].c);
+    $$(".tplsw .chip").forEach(c => c.classList.toggle("lit", c.dataset.t === (f > .5 && b ? to : from)));
+  }
   function place(d, anim) {
     const W = innerWidth, tr = anim ? "transform .28s cubic-bezier(.2,.8,.2,1)" : "none";
-    const v = view(); v.style.transition = tr; v.style.transform = d ? `translate3d(${d}px,0,0)` : "";
+    const v = page(); if (!v) return; v.style.transition = tr; v.style.transform = d ? `translate3d(${d}px,0,0)` : "";
     if (ghosts.prev) { ghosts.prev.style.transition = tr; ghosts.prev.style.transform = `translate3d(${d - W}px,0,0)`; }
     if (ghosts.next) { ghosts.next.style.transition = tr; ghosts.next.style.transform = `translate3d(${d + W}px,0,0)`; }
+    const n = neighbours(), to = d < 0 ? n.next : d > 0 ? n.prev : null;
+    indicator(cur(), to, Math.abs(d) / W, anim);
+  }
+  function centre(smooth) {
+    const sw = $(".tplsw"), on = chipOf(cur()); if (!sw || !on) return;
+    const left = Math.max(0, on.offsetLeft - (sw.clientWidth - on.offsetWidth) / 2);
+    if (smooth) sw.scrollTo({ left, behavior: "smooth" }); else sw.scrollLeft = left;
   }
   function finish(t) {
-    ui.tplType = t; const v = view(); v.style.transition = "none"; v.style.transform = "";
-    renderView(); clear(); busy = false; centreChip();
-  }
-  function centreChip(root) {
-    root = root || view(); const sw = $(".tplsw", root), on = $(".tplsw .chip.on", root); if (!sw || !on) return;
-    sw.scrollLeft = Math.max(0, on.offsetLeft - (sw.clientWidth - on.offsetWidth) / 2);
+    ui.tplType = t; const v = page();
+    if (v) { v.style.transition = "none"; v.style.transform = ""; v.innerHTML = tplPageHTML(t); }
+    clear(); $$(".tplsw .chip").forEach(c => c.classList.toggle("on", c.dataset.t === t));
+    indicator(t, null, 0, false); busy = false; centre(true);
   }
   return {
     get busy() { return busy; },
+    sync() { if (!$(".tplsw")) return; indicator(cur(), null, 0, false); centre(false); },
     start() { const n = neighbours(); ghost(n.prev, -1); ghost(n.next, 1); },
     move(d) { const n = neighbours(); if ((d > 0 && !n.prev) || (d < 0 && !n.next)) d = d / 3.5; place(d, false); },
     end(d, vx) {
       const n = neighbours(), W = innerWidth;
       const go = (Math.abs(d) > W * .25 || (Math.abs(vx) > .35 && Math.abs(d) > 24)) ? (d < 0 ? n.next : n.prev) : null;
       busy = true;
-      if (!go) { place(0, true); setTimeout(() => { clear(); const v = view(); v.style.transition = ""; v.style.transform = ""; busy = false; }, 290); return; }
+      if (!go) { place(0, true); setTimeout(() => { clear(); busy = false; }, 290); return; }
       place(d < 0 ? -W : W, true); setTimeout(() => finish(go), 290);
     },
     cancel() { place(0, true); setTimeout(() => { clear(); busy = false; }, 290); },
     to(t) {
-      if (busy || !t || t === (ui.tplType || "strength")) return;
-      const l = tplTypes(), dir = l.indexOf(t) > l.indexOf(ui.tplType || "strength") ? 1 : -1;
-      clear(); ghost(t, dir); busy = true; place(0, false); void view().offsetWidth;
-      requestAnimationFrame(() => { place(-dir * innerWidth, true); setTimeout(() => finish(t), 290); });
+      if (busy || !t || t === cur() || !page()) return;
+      const l = tplTypes(), dir = l.indexOf(t) > l.indexOf(cur()) ? 1 : -1;
+      clear(); const g = ghost(t, dir); busy = true; place(0, false); void page().offsetWidth;
+      requestAnimationFrame(() => {
+        const W = innerWidth, tr = "transform .28s cubic-bezier(.2,.8,.2,1)";
+        page().style.transition = tr; page().style.transform = `translate3d(${-dir * W}px,0,0)`;
+        g.style.transition = tr; g.style.transform = "translate3d(0,0,0)";
+        indicator(cur(), t, 1, true);
+        setTimeout(() => finish(t), 290);
+      });
     },
   };
 })();
@@ -1223,7 +1251,7 @@ function switchTplType(t) { Car.to(t); }
 })();
 function tplSwitch() {
   const cur = ui.tplType || "strength", types = tplTypes();
-  return `<div class="tplsw">${types.map(t => `<button class="chip${cur === t ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="tplType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div>`;
+  return `<div class="tplsw"><span class="tplind" aria-hidden="true"></span>${types.map(t => `<button class="chip${cur === t ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="tplType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div>`;
 }
 function rtSummary(t) {
   const p = [];
@@ -1231,6 +1259,10 @@ function rtSummary(t) {
   if (t.duration) p.push(t.duration + " min");
   if (t.distance) p.push(fmtKg(t.distance) + " " + ((TYPES[t.type] || {}).unit || "km"));
   return p.join(" · ");
+}
+function viewTemplates() {
+  const t = ui.tplType && TYPES[ui.tplType] ? ui.tplType : "strength";
+  return `${resumeBanner()}${tplSwitch()}<div id="tplPage">${tplPageHTML(t)}</div>`;
 }
 function viewSportTemplates(type) {
   const T = TYPES[type], list = runTemplates().filter(t => t.type === type);
@@ -1244,7 +1276,7 @@ function viewSportTemplates(type) {
   const quick = type === "interval" ? `<div class="section-h"><div><span class="eyebrow">Ready-made</span><h2>Quick picks</h2></div></div>
     <div class="chips" style="flex-wrap:wrap">${RUN_QUICK.map((q, i) => { const saved = list.some(t => t.name === q.name); return `<button class="chip${saved ? " on" : ""}" style="--c:${T.c}" data-act="quickSave" data-i="${i}" ${saved ? "disabled" : ""}>${saved ? ICON.check : ICON.plus}${esc(q.name)}</button>`; }).join("")}</div>
     <p class="hint" style="margin:8px 0 0">Tap one to save it to your templates, then edit it however you like.</p>` : "";
-  return `${resumeBanner()}${tplSwitch()}
+  return `
   <div class="section-h"><div><span class="eyebrow">${esc(T.label)}</span><h2>My templates</h2></div><button class="btn sm primary" data-act="newRtpl">${ICON.plus}New</button></div>
   <div class="stack">${cards || `<div class="empty"><h3>No ${esc(T.label.toLowerCase())} templates yet</h3><p>${type === "interval" ? "Build your own sessions like 4×1000 m with 2:00 rest, or save a quick pick below." : "Save the sessions you do often, with time, distance and notes, and plan them in one tap."}</p><button class="btn primary" style="margin-top:12px" data-act="newRtpl">Build my own</button></div>`}</div>
   ${quick}`;
@@ -1277,8 +1309,8 @@ function syncRtDraft() {
   if ($("#rtNotes")) t.notes = $("#rtNotes").value.trim();
   if ($("#ivb")) t.blocks = readBlocks().filter(b => b.m || b.sec);
 }
-function viewTemplates() {
-  if (ui.tplType && ui.tplType !== "strength" && TYPES[ui.tplType]) return viewSportTemplates(ui.tplType);
+function tplPageHTML(type) {
+  if (type && type !== "strength" && TYPES[type]) return viewSportTemplates(type);
   const list = templates();
   const cards = list.map(t => {
     const ex = t.exercises || [];
@@ -1301,7 +1333,7 @@ function viewTemplates() {
       <div class="grid2"><button class="btn" data-act="libSave" data-i="${i}" ${saved ? "disabled" : ""}>${saved ? "Saved" : "Save to mine"}</button><button class="btn" data-act="libStart" data-i="${i}">${ICON.play}Start</button></div>
     </div>`;
   }).join("");
-  return `${resumeBanner()}${tplSwitch()}
+  return `
   <div class="section-h"><div><span class="eyebrow">Strength</span><h2>My templates</h2></div><button class="btn sm primary" data-act="newTemplate">${ICON.plus}New</button></div>
   <div class="stack">${cards || `<div class="empty"><h3>No templates yet</h3><p>Save one from the library below, or build your own with the exercises, sets, weights and rest you want.</p><button class="btn primary" style="margin-top:12px" data-act="newTemplate">Build my own</button></div>`}
   <button class="btn block ghost" data-act="quickStart">${ICON.play}Start an empty workout</button></div>

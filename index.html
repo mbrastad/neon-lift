@@ -2119,7 +2119,7 @@ const MM = (() => {
     if (!mode) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; mode = Math.abs(dx) > Math.abs(dy) * 1.1 ? "x" : "y"; if (mode === "y") { ok = false; return; } sx = x; }
     e.preventDefault();
     const now = performance.now(); vx = vx * .4 + (x - lx) / Math.max(1, now - lt) * .6; lx = x; lt = now;
-    const base = ui.mapWeek ? 1 : 0; let f = base + (x - sx) / W;
+    const base = ui.mapWeek ? 1 : 0; let f = base - (x - sx) / W;
     if (f < 0) f = f / 3.5; if (f > 1) f = 1 + (f - 1) / 3.5;
     set(f, false);
   }, { passive: false });
@@ -2127,7 +2127,7 @@ const MM = (() => {
     if (!ok) return; ok = false; if (mode !== "x") return;
     const d = lx - sx, base = ui.mapWeek ? 1 : 0;
     let target = base;
-    if (Math.abs(d) > W * .25 || (Math.abs(vx) > .35 && Math.abs(d) > 24)) target = d > 0 ? 1 : 0;
+    if (Math.abs(d) > W * .25 || (Math.abs(vx) > .35 && Math.abs(d) > 24)) target = d < 0 ? 1 : 0;
     go(target ? -1 : 0);
   };
   document.addEventListener("touchend", end, { passive: true });

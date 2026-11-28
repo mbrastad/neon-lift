@@ -84,7 +84,7 @@ h3{font-size:17px;font-weight:600}
 /* week header */
 .weekbar{display:flex;align-items:center;gap:8px;margin-top:4px}
 .weekbar .title{flex:1;min-width:0}
-.weekbar .title b{display:block;font-family:var(--f-display);font-size:26px;line-height:1.1;font-weight:700}
+.weekbar .title b{display:block;font-family:var(--f-display);font-size:26px;line-height:1.1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .summary{margin-top:14px;padding:14px;border-radius:var(--r);background:var(--panel);border:1px solid var(--line);display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center}
 .summary .big{font-family:var(--f-mono);font-weight:700;font-size:30px;line-height:1;grid-row:span 2}
 .summary .big small{font-size:16px;color:var(--muted)}
@@ -1082,6 +1082,7 @@ function renderView() {
   const scroll = window.scrollY;
   v.innerHTML = ui.tab === "plan" ? viewPlan() : ui.tab === "templates" ? viewTemplates() : viewProgress();
   if (ui.tab === "templates") { try { Car.sync(); } catch (e) {} }
+  if (ui.tab === "plan") fitWeekTitle();
   if (ui.tab === "progress") mountChart();
   window.scrollTo(0, scroll);
 }
@@ -1104,6 +1105,12 @@ function viewPlan() {
   const { bar, body } = planParts();
   return `${storageNote()}${resumeBanner()}${bar}<div id="planPage">${body}</div>`;
 }
+function fitWeekTitle() {
+  const b = $(".weekbar .title b"); if (!b) return;
+  let fs = 26; b.style.fontSize = fs + "px";
+  while (b.scrollWidth > b.clientWidth + 1 && fs > 15) { fs -= 1; b.style.fontSize = fs + "px"; }
+}
+addEventListener("resize", () => { if (ui.tab === "plan") fitWeekTitle(); });
 function planPageHTML(mon) { const c = ui.mon; ui.mon = mon; try { return planParts().body; } finally { ui.mon = c; } }
 function planParts() {
   const mon = ui.mon, doc = weekDoc(mon), items = doc.items || [];

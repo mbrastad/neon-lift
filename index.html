@@ -479,6 +479,15 @@ body.dm-plan .wo .tg.ic .ticon{width:15px;height:15px}
 .folder[open]>summary{border-bottom:1px solid var(--line)}
 .folder .fbody{display:flex;flex-direction:column;gap:10px;padding:10px}
 .folder .fbody .toggle{background:var(--bg2)}
+.tplsw{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:4px -16px 0;padding:2px 16px 6px}
+.tplsw::-webkit-scrollbar{display:none}
+.tplsw .chip{display:inline-flex;align-items:center;gap:6px}
+.tplsw .chip .ticon{width:17px;height:17px;color:var(--c)}
+.tplsw .chip.on{border-color:var(--c);color:var(--fg);background:color-mix(in srgb,var(--c) 16%,var(--panel));box-shadow:0 0 12px color-mix(in srgb,var(--c) 30%,transparent)}
+.quick-on,.chips .chip[disabled]{opacity:.6}
+.ivlist{--c:#00E5B0}
+.ivlist>div{border-left-color:var(--c)}
+.ivlist b{color:var(--c)}
 /* themes */
 :root[data-theme="sakura"]{color-scheme:light;--bg:#FFF6F8;--bg2:#FBEAF0;--panel:#FFFFFF;--panel2:#FDF0F4;--line:#F2D3DE;--line2:#E7B9CA;--fg:#2A1420;--muted:#7D5A68;--dim:#AD8E9A;--cyan:#E8457C;--pink:#A855C8;--green:#1FA36A;--amber:#D98200;--danger:#D7263D;--on-accent:#FFFFFF;--on-pink:#FFFFFF;--cyan-rgb:232,69,124;--pink-rgb:168,85,200;--bg-rgb:255,246,248;--green-rgb:31,163,106;--amber-rgb:217,130,0;--panel-rgb:255,255,255}
 :root[data-theme="sakura"] body::after{opacity:.5}
@@ -1123,7 +1132,65 @@ function exListHTML(ex) {
     return `<li>${exThumb(e.name, "cards")}<b>${inSS ? '<span class="pr" style="color:var(--pink)">SS </span>' : ""}${esc(e.name)}</b><span class="mono">${esc(exSummary(e))}</span></li>`;
   }).join("");
 }
+function tplSwitch() {
+  const cur = ui.tplType || "strength", favs = favTypes(), have = new Set(runTemplates().map(t => t.type));
+  const types = Object.keys(TYPES).filter(t => t !== "rest" && (t === "strength" || favs.includes(t) || have.has(t) || t === cur));
+  return `<div class="tplsw">${types.map(t => `<button class="chip${cur === t ? " on" : ""}" style="--c:${TYPES[t].c}" data-act="tplType" data-t="${t}">${typeIcon(t)}${TYPES[t].label}</button>`).join("")}</div>`;
+}
+function rtSummary(t) {
+  const p = [];
+  if (t.blocks && t.blocks.length) p.push(blocksStr(t.blocks));
+  if (t.duration) p.push(t.duration + " min");
+  if (t.distance) p.push(fmtKg(t.distance) + " " + ((TYPES[t.type] || {}).unit || "km"));
+  return p.join(" · ");
+}
+function viewSportTemplates(type) {
+  const T = TYPES[type], list = runTemplates().filter(t => t.type === type);
+  const cards = list.map(t => `<div class="card tpl" style="--c:${T.c}">
+      <div class="row"><div class="grow"><h3>${esc(t.name)}</h3>${rtSummary(t) && rtSummary(t) !== t.name ? `<span class="muted" style="font-size:13px">${esc(rtSummary(t))}</span>` : ""}</div>
+      <button class="btn sm ghost" data-act="editRtpl" data-id="${esc(t.id)}">Edit</button></div>
+      ${t.blocks && t.blocks.length ? `<div class="ivlist" style="--c:${T.c}">${t.blocks.map(b => `<div><b>${b.reps || 1} ×</b><span class="w">${workStr(b)}</span><span class="r">${b.rest ? mmss(b.rest) + " rest" : "no rest"}</span></div>`).join("")}</div>` : ""}
+      ${t.notes ? `<div class="exnote">${esc(t.notes)}</div>` : ""}
+      <button class="btn block" data-act="planRtpl" data-id="${esc(t.id)}">${ICON.plus}Plan</button>
+    </div>`).join("");
+  const quick = type === "interval" ? `<div class="section-h"><div><span class="eyebrow">Ready-made</span><h2>Quick picks</h2></div></div>
+    <div class="chips" style="flex-wrap:wrap">${RUN_QUICK.map((q, i) => { const saved = list.some(t => t.name === q.name); return `<button class="chip${saved ? " on" : ""}" style="--c:${T.c}" data-act="quickSave" data-i="${i}" ${saved ? "disabled" : ""}>${saved ? ICON.check : ICON.plus}${esc(q.name)}</button>`; }).join("")}</div>
+    <p class="hint" style="margin:8px 0 0">Tap one to save it to your templates, then edit it however you like.</p>` : "";
+  return `${resumeBanner()}${tplSwitch()}
+  <div class="section-h"><div><span class="eyebrow">${esc(T.label)}</span><h2>My templates</h2></div><button class="btn sm primary" data-act="newRtpl">${ICON.plus}New</button></div>
+  <div class="stack">${cards || `<div class="empty"><h3>No ${esc(T.label.toLowerCase())} templates yet</h3><p>${type === "interval" ? "Build your own sessions like 4×1000 m with 2:00 rest, or save a quick pick below." : "Save the sessions you do often, with time, distance and notes, and plan them in one tap."}</p><button class="btn primary" style="margin-top:12px" data-act="newRtpl">Build my own</button></div>`}</div>
+  ${quick}`;
+}
+function openRtplEditor(t) {
+  const type = ui.tplType || "run";
+  ui.draftRt = t ? clone(t) : { id: "r" + nid(), type, name: "", blocks: type === "interval" ? [{ reps: "", rest: 0 }] : undefined, duration: null, distance: null, notes: "" };
+  ui.draftRt.isNew = !t; renderRtplEditor();
+}
+function renderRtplEditor() {
+  const t = ui.draftRt, T = TYPES[t.type], unit = T.unit || "km";
+  openSheet("rtpl", `${sheetHead(t.isNew ? "New template" : "Edit template", T.label + " template")}
+    <div class="stack">
+      <label class="f">Name<input class="inp" id="rtName" placeholder="${t.type === "interval" ? "e.g. 4×1000 m" : "e.g. Easy 5k"}" value="${esc(t.name)}"></label>
+      ${t.type === "interval" ? `<div><span class="eyebrow">Intervals</span><div class="ivhead"><span>Reps</span><span></span><span>Distance or time</span><span>Rest</span><span></span></div><div id="ivb">${ivRowsHTML(t.blocks && t.blocks.length ? t.blocks : [{ reps: "", rest: 0 }])}</div>
+      <button class="btn block" style="margin-top:8px" data-act="ivAdd">${ICON.plus}Add interval block</button>
+      <p class="hint" style="margin:8px 0 0">Distance in metres (1000) or km (1.5k). Use a colon for time (3:00). Rest as 2,00 or 90 seconds.</p></div>` : ""}
+      <div class="grid2"><label class="f">Minutes<input class="inp" id="rtDur" type="number" inputmode="numeric" pattern="[0-9]*" min="0" value="${esc(t.duration || "")}" placeholder="45"></label>
+      <label class="f">Distance ${unit}<input class="inp" id="rtDist" type="text" inputmode="decimal" autocomplete="off" value="${esc(t.distance ? fmtKg(t.distance) : "")}" placeholder="–"></label></div>
+      <label class="f">Notes<textarea class="inp" id="rtNotes" placeholder="Pace, warm-up, how hard…">${esc(t.notes || "")}</textarea></label>
+      <button class="btn primary big block" data-act="saveRtpl">Save template</button>
+      ${t.isNew ? "" : `<button class="btn danger block" data-act="delRtplAsk">${ICON.trash}Delete template</button><div id="delConfirm"></div>`}
+    </div>`);
+}
+function syncRtDraft() {
+  const t = ui.draftRt; if (!t) return;
+  if ($("#rtName")) t.name = $("#rtName").value.trim();
+  if ($("#rtDur")) t.duration = int($("#rtDur").value);
+  if ($("#rtDist")) t.distance = num($("#rtDist").value);
+  if ($("#rtNotes")) t.notes = $("#rtNotes").value.trim();
+  if ($("#ivb")) t.blocks = readBlocks().filter(b => b.m || b.sec);
+}
 function viewTemplates() {
+  if (ui.tplType && ui.tplType !== "strength" && TYPES[ui.tplType]) return viewSportTemplates(ui.tplType);
   const list = templates();
   const cards = list.map(t => {
     const ex = t.exercises || [];
@@ -1146,7 +1213,7 @@ function viewTemplates() {
       <div class="grid2"><button class="btn" data-act="libSave" data-i="${i}" ${saved ? "disabled" : ""}>${saved ? "Saved" : "Save to mine"}</button><button class="btn" data-act="libStart" data-i="${i}">${ICON.play}Start</button></div>
     </div>`;
   }).join("");
-  return `${resumeBanner()}
+  return `${resumeBanner()}${tplSwitch()}
   <div class="section-h"><div><span class="eyebrow">Strength</span><h2>My templates</h2></div><button class="btn sm primary" data-act="newTemplate">${ICON.plus}New</button></div>
   <div class="stack">${cards || `<div class="empty"><h3>No templates yet</h3><p>Save one from the library below, or build your own with the exercises, sets, weights and rest you want.</p><button class="btn primary" style="margin-top:12px" data-act="newTemplate">Build my own</button></div>`}
   <button class="btn block ghost" data-act="quickStart">${ICON.play}Start an empty workout</button></div>
@@ -2182,7 +2249,7 @@ function toastUndo(msg, fn) {
 
 /* ---------- actions ---------- */
 const A = {
-  tab: d => { ui.tab = d.tab; closeSheet(); renderView(); window.scrollTo(0, 0); },
+  tab: d => { if (d.tab === "templates" && ui.tab !== "templates") ui.tplType = "strength"; ui.tab = d.tab; closeSheet(); renderView(); window.scrollTo(0, 0); },
   gotoLib: () => { ui.tab = "templates"; closeSheet(); renderView(); setTimeout(() => $("#lib")?.scrollIntoView({ behavior: "smooth" }), 30); },
   week: d => { const n = +d.d; ui.mon = n === 0 ? mondayOf(new Date()) : addDays(ui.mon, 7 * n); renderView(); },
   settings: () => openSettings(),
@@ -2230,9 +2297,36 @@ const A = {
     if (isNew) doc.items.push(it); else { const k = doc.items.findIndex(i => i.id === it.id); if (k >= 0) doc.items[k] = it; else doc.items.push(it); }
     saveWeek(mon, doc); ui.draftWo = null; closeSheet(); renderView(); toast(isNew ? "Added to " + DAYS[it.day] : "Saved");
   },
-  ivAdd: () => { syncWoDraft(); const it = ui.draftWo.it; const bl = readBlocks(); const last = bl[bl.length - 1];
-    it.blocks = bl.filter(b => b.m || b.sec).concat([last ? Object.assign({}, last) : { reps: "", rest: 0 }]); renderWorkoutEditor(); },
-  ivDel: d => { syncWoDraft(); const it = ui.draftWo.it; const bl = readBlocks(); bl.splice(+d.i, 1); it.blocks = bl.filter(b => b.m || b.sec); renderWorkoutEditor(); },
+  ivAdd: () => { const rt = !!$("#rtName"); rt ? syncRtDraft() : syncWoDraft(); const it = rt ? ui.draftRt : ui.draftWo.it; const bl = readBlocks(); const last = bl[bl.length - 1];
+    it.blocks = bl.filter(b => b.m || b.sec).concat([last ? Object.assign({}, last) : { reps: "", rest: 0 }]); const sc = $("#sheet").scrollTop; rt ? renderRtplEditor() : renderWorkoutEditor(); $("#sheet").scrollTop = sc; },
+  ivDel: d => { const rt = !!$("#rtName"); rt ? syncRtDraft() : syncWoDraft(); const it = rt ? ui.draftRt : ui.draftWo.it; const bl = readBlocks(); bl.splice(+d.i, 1); it.blocks = bl.filter(b => b.m || b.sec); const sc = $("#sheet").scrollTop; rt ? renderRtplEditor() : renderWorkoutEditor(); $("#sheet").scrollTop = sc; },
+  tplType: d => { ui.tplType = d.t; renderView(); },
+  newRtpl: () => openRtplEditor(null),
+  editRtpl: d => { const t = runTemplates().find(x => x.id === d.id); if (t) openRtplEditor(t); },
+  saveRtpl: () => {
+    syncRtDraft(); const t = ui.draftRt; if (!t) return;
+    if (t.type === "interval" && !(t.blocks && t.blocks.length)) { toast("Add at least one interval first"); return; }
+    if (!t.name) t.name = t.type === "interval" ? blocksStr(t.blocks) : TYPES[t.type].label + (t.distance ? " " + fmtKg(t.distance) + " " + (TYPES[t.type].unit || "km") : "");
+    const out = { id: t.id, type: t.type, name: t.name, blocks: t.type === "interval" ? clone(t.blocks) : undefined, duration: t.duration || null, distance: t.distance || null, notes: t.notes || "" };
+    const list = runTemplates().map(clone); const k = list.findIndex(x => x.id === t.id);
+    if (k >= 0) list[k] = out; else list.push(out);
+    saveRunTemplates(list); ui.draftRt = null; closeSheet(); renderView(); toast("Saved “" + out.name + "”");
+  },
+  delRtplAsk: () => { const b = $("#delConfirm"); if (b) b.innerHTML = `<div class="grid2" style="margin-top:8px"><button class="btn" data-act="delRtplNo">Keep</button><button class="btn danger" data-act="delRtpl">Delete</button></div>`; const sh = $("#sheet"); if (sh) sh.scrollTo({ top: sh.scrollHeight, behavior: "smooth" }); },
+  delRtplNo: () => { const b = $("#delConfirm"); if (b) b.innerHTML = ""; },
+  delRtpl: () => { const id = ui.draftRt && ui.draftRt.id; saveRunTemplates(runTemplates().filter(t => t.id !== id)); ui.draftRt = null; closeSheet(); renderView(); toast("Template deleted"); },
+  planRtpl: d => {
+    const t = runTemplates().find(x => x.id === d.id); if (!t) return;
+    const mon = mondayOf(new Date()); ui.mon = mon; openWorkoutEditor(mon, todayIdx(), null);
+    const it = ui.draftWo.it; Object.assign(it, { type: t.type, title: t.name, rtplId: t.id, blocks: clone(t.blocks || []), duration: t.duration || null, distance: t.distance || null, notes: t.notes || "" });
+    renderWorkoutEditor();
+  },
+  quickSave: d => {
+    const q = RUN_QUICK[+d.i]; const list = runTemplates().map(clone);
+    if (list.some(t => t.type === "interval" && t.name === q.name)) return;
+    list.push({ id: "r" + nid(), type: "interval", name: q.name, blocks: clone(q.blocks), duration: null, distance: null, notes: "" });
+    saveRunTemplates(list); renderView(); toast("Saved “" + q.name + "”");
+  },
   woQuick: d => { syncWoDraft(); const q = RUN_QUICK[+d.i]; const it = ui.draftWo.it;
     it.blocks = clone(q.blocks); it.rtplId = null; it.distance = null;
     if (!it.title || RUN_QUICK.some(x => x.name === it.title) || runTemplates().some(x => x.name === it.title) || /^\d+×/.test(it.title)) it.title = q.name;

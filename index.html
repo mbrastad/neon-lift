@@ -729,6 +729,8 @@ const LIB_BY = {}; LIB.forEach(x => { LIB_BY[x.name.toLowerCase()] = x; });
 /* ---------- workout library ---------- */
 // scheme: "4x8" = 4 sets of 8 · "12,10,8" = one set each · prefix w/d/f = warm-up / drop / failure set
 const WL = [
+  { name: "Strength A", tag: "My plan", lvl: "Intermediate", d: "Legs plus upper body. Tuesdays in your running week.", ex: [["Back squat", "3x8", 150], ["Lying leg curl", "3x10", 90], ["Back extension", "3x12", 90], ["Dumbbell calf raise", "3x10", 60], ["Incline bench press", "3x8", 120], ["Lat pulldown", "3x10", 90], ["Cable crunch", "3x15", 60], ["Dumbbell curl", "2x10", 60, "A"], ["Triceps pushdown", "2x10", 60, "A"]] },
+  { name: "Strength B", tag: "My plan", lvl: "Intermediate", d: "Upper body. Fridays in your running week.", ex: [["Incline bench press", "3x8", 120], ["Seated cable row", "3x10", 90], ["Face pull", "3x15", 60], ["Lat pulldown", "3x10", 90], ["Cable lateral raise", "3x10", 60], ["Triceps pushdown", "3x10", 60], ["Dumbbell curl", "3x10", 60], ["Cable crunch", "3x15", 60]] },
   { name: "Push", tag: "Gym", lvl: "Intermediate", d: "Chest, shoulders and triceps.", ex: [["Bench press", "w10,w5,4x8", 150], ["Overhead press", "3x8", 120], ["Incline dumbbell press", "3x10", 90], ["Lateral raise", "3x12,d12", 60], ["Triceps pushdown", "3x12", 60]] },
   { name: "Pull", tag: "Gym", lvl: "Intermediate", d: "Back and biceps, heavy deadlift first.", ex: [["Deadlift", "w5,w3,3x5", 180], ["Pull-up", "4x8", 120], ["Barbell row", "3x8", 120], ["Face pull", "3x15", 60], ["Hammer curl", "3x12", 60]] },
   { name: "Legs", tag: "Gym", lvl: "Intermediate", d: "Squat-focused leg day.", ex: [["Back squat", "w8,w5,4x6", 180], ["Romanian deadlift", "3x10", 120], ["Leg press", "3x12", 90], ["Lying leg curl", "3x12", 60], ["Standing calf raise", "4x15", 60]] },
@@ -1153,7 +1155,9 @@ function planParts() {
     </div></div>`;
   }
   const prevDoc = Store.raw(weekId(addDays(mon, -7)));
-  const copyBtn = !items.length && prevDoc && (prevDoc.items || []).length ? `<div class="note row"><span class="grow">This week is empty.</span><button class="btn sm" data-act="copyWeek">Copy last week's plan</button></div>` : "";
+  const prevN = prevDoc ? (prevDoc.items || []).length : 0;
+  const copyBtn = !items.length && prevN ? `<div class="note row"><span class="grow">This week is empty.</span><button class="btn sm" data-act="copyWeek">Copy last week's plan</button></div>` : "";
+  const copyAgain = items.length && prevN ? `<button class="btn block ghost" style="margin-top:12px" data-act="copyWeekAsk">Replace with last week's plan</button><div id="copyConfirm"></div>` : "";
   const onboarding = !templates().length && !Store.all("s-").length ? `<div class="banner"><div class="grow"><b>Pick a ready-made workout</b><span>${WL.length} programs in the library, from 5×5 to home bodyweight. Save one and plan it into your week.</span></div><button class="btn sm" data-act="gotoLib">Browse</button></div>` : "";
   const bar = `
   <div class="weekbar">
@@ -1166,6 +1170,7 @@ function planParts() {
   <div class="summary"><div class="big">${done}<small>/${active.length}</small></div><div class="meter">${meter}</div><div class="legend">${legend}</div></div>
   ${onboarding}${copyBtn}
   <div class="days">${days}</div>
+  ${copyAgain}
   ${items.length ? `<p class="hint" style="margin:12px 4px 0">Drag a workout by its tag to move it, or hold it still to delete it.</p>` : ""}`;
   return { bar, body };
 }
@@ -1387,7 +1392,9 @@ function tplPageHTML(type) {
       <div class="grid2"><button class="btn" data-act="libSave" data-i="${i}" ${saved ? "disabled" : ""}>${saved ? "Saved" : "Save to mine"}</button><button class="btn" data-act="libStart" data-i="${i}">${ICON.play}Start</button></div>
     </div>`;
   }).join("");
-  return `
+  const myPlan = WL.filter(w => w.tag === "My plan" && !list.some(t => t.name === w.name));
+  const planBanner = myPlan.length ? `<div class="banner" style="margin-top:14px"><div class="grow"><b>${myPlan.map(w => esc(w.name)).join(" and ")} ${myPlan.length > 1 ? "are" : "is"} ready</b><span>The strength sessions for your running week. Add ${myPlan.length > 1 ? "them" : "it"} to your templates in one tap.</span></div><button class="btn sm primary" data-act="addMyPlan">Add</button></div>` : "";
+  return `${planBanner}
   <div class="section-h"><div><span class="eyebrow">Strength</span><h2>My templates</h2></div><button class="btn sm primary" data-act="newTemplate">${ICON.plus}New</button></div>
   <div class="stack">${cards || `<div class="empty"><h3>No templates yet</h3><p>Save one from the library below, or build your own with the exercises, sets, weights and rest you want.</p><button class="btn primary" style="margin-top:12px" data-act="newTemplate">Build my own</button></div>`}
   <button class="btn block ghost" data-act="quickStart">${ICON.play}Start an empty workout</button></div>
@@ -2491,9 +2498,16 @@ const A = {
   week: d => { const n = +d.d; if (n && $("#planPage") && settings().swipeTpl !== false && !Car.busy) { Car.to(ymd(addDays(ui.mon, 7 * n))); return; } ui.mon = n === 0 ? mondayOf(new Date()) : addDays(ui.mon, 7 * n); renderView(); },
   settings: () => openSettings(),
   closeSheet: () => closeSheet(),
+  copyWeekAsk: () => {
+    const b = $("#copyConfirm"); if (!b) return;
+    const n = (weekDoc(ui.mon).items || []).length, m = ((Store.get(weekId(addDays(ui.mon, -7))) || {}).items || []).length;
+    b.innerHTML = `<div class="note" style="margin-top:8px"><b>Replace this week's ${n} workout${n === 1 ? "" : "s"} with last week's ${m}?</b><div class="grid2" style="margin-top:10px"><button class="btn" data-act="copyWeekNo">Keep</button><button class="btn danger" data-act="copyWeek">Replace</button></div></div>`;
+    b.scrollIntoView({ behavior: "smooth", block: "center" });
+  },
+  copyWeekNo: () => { const b = $("#copyConfirm"); if (b) b.innerHTML = ""; },
   copyWeek: () => {
     const prev = Store.get(weekId(addDays(ui.mon, -7))); if (!prev) return;
-    const items = (prev.items || []).map(i => ({ id: "w" + nid(), day: i.day, type: i.type, title: i.title, templateId: i.templateId || null, exercises: i.exercises || [], notes: i.notes || "", duration: i.duration || null, distance: i.distance || null, done: false }));
+    const items = (prev.items || []).map(i => { const c = clone(i); c.id = "w" + nid(); c.done = false; delete c.sessionId; return c; });
     saveWeek(ui.mon, { items }); toast("Copied " + items.length + " workouts from last week"); renderView();
   },
   addWorkout: d => openWorkoutEditor(ui.mon, +d.day),
@@ -2612,6 +2626,10 @@ const A = {
   planTemplate: d => { const t = templates().find(x => x.id === d.id); const mon = mondayOf(new Date()); ui.mon = mon; openWorkoutEditor(mon, todayIdx(), null, t); },
   startTemplate: d => { const t = templates().find(x => x.id === d.id); if (t) startLive({ title: t.name, exercises: t.exercises }); },
   libTag: d => { ui.libTag = d.t; renderView(); },
+  addMyPlan: () => {
+    const have = templates(); const add = WL.filter(w => w.tag === "My plan" && !have.some(t => t.name === w.name)).map(wlToTemplate);
+    if (!add.length) return; saveTemplates(have.map(clone).concat(add)); renderView(); toast("Added " + add.map(t => t.name).join(" and "));
+  },
   libSave: d => { const w = WL[+d.i]; saveTemplates(templates().map(clone).concat([wlToTemplate(w)])); renderView(); toast("Saved “" + w.name + "” to your templates"); },
   libStart: d => { const w = WL[+d.i]; startLive({ title: w.name, exercises: wlToTemplate(w).exercises }); },
   browseEx: () => openPicker(names => { toast(names.length + " selected. Add them to a template or a live workout."); }),

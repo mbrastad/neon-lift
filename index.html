@@ -729,7 +729,7 @@ const LIB_BY = {}; LIB.forEach(x => { LIB_BY[x.name.toLowerCase()] = x; });
 /* ---------- workout library ---------- */
 // scheme: "4x8" = 4 sets of 8 · "12,10,8" = one set each · prefix w/d/f = warm-up / drop / failure set
 const WL = [
-  { name: "Strength A", tag: "My plan", lvl: "Intermediate", d: "Legs plus upper body. Tuesdays in your running week.", ex: [["Back squat", "3x8", 150], ["Lying leg curl", "3x10", 90], ["Back extension", "3x12", 90], ["Dumbbell calf raise", "3x10", 60], ["Incline bench press", "3x8", 120], ["Lat pulldown", "3x10", 90], ["Cable crunch", "3x15", 60], ["Dumbbell curl", "2x10", 60, "A"], ["Triceps pushdown", "2x10", 60, "A"]] },
+  { name: "Strength A", tag: "My plan", rev: 2, revNote: "Hip abduction added, curls dropped, triceps pushdown on its own.", lvl: "Intermediate", d: "Legs plus upper body. Tuesdays in your running week.", ex: [["Back squat", "3x8", 150], ["Lying leg curl", "3x10", 90], ["Back extension", "3x12", 90], ["Hip abduction machine", "3x12", 60], ["Dumbbell calf raise", "3x10", 60], ["Incline bench press", "3x8", 120], ["Lat pulldown", "3x10", 90], ["Cable crunch", "3x15", 60], ["Triceps pushdown", "2x10", 60]] },
   { name: "Strength B", tag: "My plan", lvl: "Intermediate", d: "Upper body. Fridays in your running week.", ex: [["Incline bench press", "3x8", 120], ["Seated cable row", "3x10", 90], ["Face pull", "3x15", 60], ["Lat pulldown", "3x10", 90], ["Cable lateral raise", "3x10", 60], ["Triceps pushdown", "3x10", 60], ["Dumbbell curl", "3x10", 60], ["Cable crunch", "3x15", 60]] },
   { name: "Push", tag: "Gym", lvl: "Intermediate", d: "Chest, shoulders and triceps.", ex: [["Bench press", "w10,w5,4x8", 150], ["Overhead press", "3x8", 120], ["Incline dumbbell press", "3x10", 90], ["Lateral raise", "3x12,d12", 60], ["Triceps pushdown", "3x12", 60]] },
   { name: "Pull", tag: "Gym", lvl: "Intermediate", d: "Back and biceps, heavy deadlift first.", ex: [["Deadlift", "w5,w3,3x5", 180], ["Pull-up", "4x8", 120], ["Barbell row", "3x8", 120], ["Face pull", "3x15", 60], ["Hammer curl", "3x12", 60]] },
@@ -765,7 +765,25 @@ function parseScheme(s) {
 }
 function wlToTemplate(w) {
   const ssMap = {};
-  return { id: "t" + nid(), name: w.name, exercises: w.ex.map(([n, sch, rest, ss]) => ({ name: n, rest, setList: parseScheme(sch), note: "", ss: ss ? (ssMap[ss] = ssMap[ss] || "g" + nid()) : null })) };
+  const t = { id: "t" + nid(), name: w.name, exercises: w.ex.map(([n, sch, rest, ss]) => ({ name: n, rest, setList: parseScheme(sch), note: "", ss: ss ? (ssMap[ss] = ssMap[ss] || "g" + nid()) : null })) };
+  if (w.rev) t.rev = w.rev;
+  return t;
+}
+/* "My plan" templates carry a rev; a saved copy with an older rev gets an update offer */
+function planUpdates() {
+  const out = [];
+  templates().forEach(t => { const w = WL.find(x => x.tag === "My plan" && x.name === t.name && x.rev); if (w && (t.rev || 1) < w.rev && t.skipRev !== w.rev) out.push({ t, w }); });
+  return out;
+}
+/* new exercise list from the plan, keeping the weights you already had for exercises that stay */
+function mergePlanEx(oldEx, w) {
+  const fresh = wlToTemplate(w).exercises;
+  return fresh.map(e => {
+    const o = (oldEx || []).find(x => key(x.name) === key(e.name)); if (!o) return e;
+    const ow = exSets(o).filter(isWork);
+    let k = 0; e.setList.forEach(s => { if (!isWork(s)) return; const src = ow[Math.min(k++, ow.length - 1)]; if (src && src.w != null) s.w = src.w; });
+    if (o.note) e.note = o.note; return e;
+  });
 }
 
 /* ---------- dates ---------- */
@@ -1394,7 +1412,9 @@ function tplPageHTML(type) {
   }).join("");
   const myPlan = WL.filter(w => w.tag === "My plan" && !list.some(t => t.name === w.name));
   const planBanner = myPlan.length ? `<div class="banner" style="margin-top:14px"><div class="grow"><b>${myPlan.map(w => esc(w.name)).join(" and ")} ${myPlan.length > 1 ? "are" : "is"} ready</b><span>The strength sessions for your running week. Add ${myPlan.length > 1 ? "them" : "it"} to your templates in one tap.</span></div><button class="btn sm primary" data-act="addMyPlan">Add</button></div>` : "";
-  return `${planBanner}
+  const upd = planUpdates();
+  const updBanner = upd.map(({ t, w }) => `<div class="banner" style="margin-top:14px"><div class="grow"><b>${esc(t.name)} has an update</b><span>${esc(w.revNote || "Your plan changed.")} Your weights carry over.</span></div><div style="display:flex;flex-direction:column;gap:6px"><button class="btn sm primary" data-act="planUpdate" data-id="${esc(t.id)}">Update</button><button class="btn sm ghost" data-act="planSkip" data-id="${esc(t.id)}">Keep mine</button></div></div>`).join("");
+  return `${planBanner}${updBanner}
   <div class="section-h"><div><span class="eyebrow">Strength</span><h2>My templates</h2></div><button class="btn sm primary" data-act="newTemplate">${ICON.plus}New</button></div>
   <div class="stack">${cards || `<div class="empty"><h3>No templates yet</h3><p>Save one from the library below, or build your own with the exercises, sets, weights and rest you want.</p><button class="btn primary" style="margin-top:12px" data-act="newTemplate">Build my own</button></div>`}
   <button class="btn block ghost" data-act="quickStart">${ICON.play}Start an empty workout</button></div>
@@ -2629,6 +2649,29 @@ const A = {
   addMyPlan: () => {
     const have = templates(); const add = WL.filter(w => w.tag === "My plan" && !have.some(t => t.name === w.name)).map(wlToTemplate);
     if (!add.length) return; saveTemplates(have.map(clone).concat(add)); renderView(); toast("Added " + add.map(t => t.name).join(" and "));
+  },
+  planUpdate: d => {
+    const u = planUpdates().find(x => x.t.id === d.id); if (!u) return;
+    const { t, w } = u;
+    saveTemplates(templates().map(x => x.id !== t.id ? clone(x) : Object.assign(clone(x), { exercises: mergePlanEx(x.exercises, w), rev: w.rev, skipRev: undefined })));
+    /* planned, not yet done copies from today on get the new list too */
+    const today = ymd(new Date()); let n = 0;
+    Object.keys(Store.docs).filter(k => k.startsWith("wk-")).forEach(id => {
+      const doc = clone(Store.get(id)); const mon = id.slice(3); if (!doc || !doc.items) return;
+      let ch = false;
+      doc.items.forEach(it => {
+        if (it.type !== "strength" || it.done || it.sessionId) return;
+        if (!(it.templateId === t.id || it.title === t.name)) return;
+        if (ymd(addDays(parseYmd(mon), it.day || 0)) < today) return;
+        it.exercises = mergePlanEx(it.exercises, w); ch = true; n++;
+      });
+      if (ch) Store.put(id, doc);
+    });
+    renderView(); toast(t.name + " updated" + (n ? " · " + n + " planned workout" + (n > 1 ? "s" : "") + " too" : ""));
+  },
+  planSkip: d => {
+    const u = planUpdates().find(x => x.t.id === d.id); if (!u) return;
+    saveTemplates(templates().map(x => x.id !== d.id ? clone(x) : Object.assign(clone(x), { skipRev: u.w.rev }))); renderView();
   },
   libSave: d => { const w = WL[+d.i]; saveTemplates(templates().map(clone).concat([wlToTemplate(w)])); renderView(); toast("Saved “" + w.name + "” to your templates"); },
   libStart: d => { const w = WL[+d.i]; startLive({ title: w.name, exercises: wlToTemplate(w).exercises }); },

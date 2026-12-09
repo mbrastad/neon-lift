@@ -691,10 +691,14 @@ const blocksStr = bl => (bl || []).map(blockStr).join(" + ");
 const blocksKm = bl => (bl || []).reduce((a, b) => a + (b.m || 0) * (b.reps || 1), 0) / 1000;
 /* optional logged pace per rep: block.pace = [sec per km | null, ...] (one per rep) */
 function parsePace(v) {
+  if (kmh()) { const n = num(v); return n > 0 ? Math.round(3600 / n) : null; }
   v = String(v || "").trim().replace(/[.,;]/g, ":"); if (!v) return null;
   if (v.includes(":")) { const [a, b] = v.split(":"); const s = (int(a) || 0) * 60 + (int(b) || 0); return s > 0 ? s : null; }
   const n = num(v); if (!n) return null; return n < 30 ? Math.round(n * 60) : Math.round(n);
 }
+const kmh = () => settings().paceUnit === "kmh";
+const paceShow = sec => kmh() ? fmtKg(Math.round(36000 / sec) / 10) : mmss(sec);
+const paceUnitStr = () => kmh() ? "km/h" : "/km";
 const paceVals = b => (b.pace || []).slice(0, b.reps || 1).filter(x => x > 0);
 const avgPace = ps => ps.length ? Math.round(ps.reduce((a, x) => a + x, 0) / ps.length) : null;
 const allPaces = bl => (bl || []).flatMap(paceVals);
@@ -1060,7 +1064,7 @@ function woSubtitle(it) {
   }
   const p = [];
   if (it.blocks && it.blocks.length) p.push(blocksStr(it.blocks));
-  if (it.type === "interval" && allPaces(it.blocks).length) p.push("avg " + mmss(avgPace(allPaces(it.blocks))) + "/km");
+  if (it.type === "interval" && allPaces(it.blocks).length) p.push("avg " + paceShow(avgPace(allPaces(it.blocks))) + (kmh() ? " km/h" : "/km"));
   if (it.duration) p.push(it.duration + " min");
   if (it.distance) p.push(fmtKg(it.distance) + " " + ((TYPES[it.type] || {}).unit || "km"));
   if (it.elev) p.push("↑" + it.elev + " m");
@@ -1691,12 +1695,12 @@ function refreshDetail(first) {
     const bl = it.blocks || [];
     if (it.duration) kv.push(`<div><b>${it.duration}</b><span>Minutes</span></div>`);
     if (!it.distance && blocksKm(bl)) kv.push(`<div><b>${fmtKg(Math.round(blocksKm(bl) * 100) / 100)}</b><span>km of intervals</span></div>`);
-    if (bl.length && it.type === "interval") body += `<div class="row" style="align-items:baseline"><span class="eyebrow grow">Intervals · pace per rep</span>${allPaces(bl).length ? `<span class="muted mono" style="font-size:12px">avg ${mmss(avgPace(allPaces(bl)))}/km</span>` : ""}</div><div class="ivlist" style="--c:${T.c}">${bl.map((b, bi) => {
+    if (bl.length && it.type === "interval") body += `<div class="row" style="align-items:center"><span class="eyebrow grow">Intervals · ${kmh() ? "speed" : "pace"} per rep${allPaces(bl).length ? ` · avg ${paceShow(avgPace(allPaces(bl)))}${kmh() ? " km/h" : "/km"}` : ""}</span><div class="chips"><button class="chip${kmh() ? "" : " on"}" data-act="paceUnit" data-u="pace">min/km</button><button class="chip${kmh() ? " on" : ""}" data-act="paceUnit" data-u="kmh">km/h</button></div></div><div class="ivlist" style="--c:${T.c}">${bl.map((b, bi) => {
       const ps = paceVals(b), a = avgPace(ps);
       return `<div class="ivpb"><div class="ivph"><b>${b.reps || 1} ×</b><span class="w">${workStr(b)}</span><span class="r">${b.rest ? mmss(b.rest) + " rest" : "no rest"}</span></div>
-        <div class="ivps">${Array.from({ length: b.reps || 1 }, (_, ri) => { const v = (b.pace || [])[ri]; return `<label class="ivp"><span>${ri + 1}</span><input class="inp" type="text" inputmode="decimal" autocomplete="off" data-pace="${bi}" data-rep="${ri}" value="${v ? mmss(v) : ""}" placeholder="–"><small>${v && b.m ? mmss(Math.round(v * b.m / 1000)) : "/km"}</small></label>`; }).join("")}</div>
-        ${ps.length > 1 ? `<div class="r" style="margin-top:6px">Avg ${mmss(a)}/km${b.m ? " · " + mmss(Math.round(a * b.m / 1000)) + " per rep" : ""}</div>` : ""}</div>`;
-    }).join("")}</div><p class="hint" style="margin:0">Type pace as min:sec per km, like 4:05. The small number under each box is the rep time.</p>`;
+        <div class="ivps">${Array.from({ length: b.reps || 1 }, (_, ri) => { const v = (b.pace || [])[ri]; return `<label class="ivp"><span>${ri + 1}</span><input class="inp" type="text" inputmode="decimal" autocomplete="off" data-pace="${bi}" data-rep="${ri}" value="${v ? paceShow(v) : ""}" placeholder="–"><small>${v && b.m ? mmss(Math.round(v * b.m / 1000)) : paceUnitStr()}</small></label>`; }).join("")}</div>
+        ${ps.length > 1 ? `<div class="r" style="margin-top:6px">Avg ${paceShow(a)}${kmh() ? " km/h" : "/km"}${b.m ? " · " + mmss(Math.round(a * b.m / 1000)) + " per rep" : ""}</div>` : ""}</div>`;
+    }).join("")}</div><p class="hint" style="margin:0">${kmh() ? "Type speed in km/h, like 15.5." : "Type pace as min:sec per km, like 4:05."} The small number under each box is the rep time.</p>`;
     else if (bl.length) body += `<span class="eyebrow">Intervals</span><div class="ivlist">${bl.map(b => `<div><b>${b.reps || 1} ×</b><span class="w">${workStr(b)}</span><span class="r">${b.rest ? mmss(b.rest) + " rest" : "no rest"}</span></div>`).join("")}</div>`;
     if (it.distance) kv.push(`<div><b>${fmtKg(it.distance)}</b><span>${(TYPES[it.type] || {}).unit || "km"}</span></div>`);
     const mmssPace = pace => `${Math.floor(pace)}:${pad(Math.round(pace % 1 * 60) % 60)}`;
@@ -2707,6 +2711,7 @@ const A = {
   browseEx: () => openPicker(names => { toast(names.length + " selected. Add them to a template or a live workout."); }),
   quickStart: () => startLive({ title: "Workout", exercises: [] }),
   startWorkout: () => { const { wk, wid } = ui.detail; const it = findWorkout(wk, wid); if (it) startLive({ title: it.title, exercises: it.exercises, wk, wid }); },
+  paceUnit: d => { const s = settings(); s.paceUnit = d.u === "kmh" ? "kmh" : "pace"; Store.put("settings", s); const sc = $("#sheet").scrollTop; refreshDetail(); $("#sheet").scrollTop = sc; renderView(); },
   detailDone: () => { const { wk, wid } = ui.detail; const doc = Store.get(wk); const it = doc.items.find(i => i.id === wid); it.done = !it.done; Store.put(wk, doc); refreshDetail(); renderView(); },
   detailEdit: () => { const { wk, wid } = ui.detail; const it = findWorkout(wk, wid); ui.detail = null; openWorkoutEditor(parseYmd(wk.slice(3)), it.day, it); },
   detailDelAsk: () => { $("#delConfirm").innerHTML = `<div class="inline-confirm"><span>Delete this workout from the plan?${findWorkout(ui.detail.wk, ui.detail.wid)?.sessionId ? " Its logged sets stay in your progress history." : ""}</span><div class="grid2"><button class="btn" data-act="clearConfirm">Cancel</button><button class="btn danger" data-act="detailDel">Delete</button></div></div>`; },
@@ -2889,7 +2894,7 @@ document.addEventListener("toggle", e => { if (e.target && e.target.id === "fIco
 document.addEventListener("input", e => {
   const t = e.target;
   if (t.id === "pkQ") { picker.q = t.value; renderPickerList(); return; }
-  if (t.dataset && t.dataset.pace != null && /[.,;]/.test(t.value)) { t.value = t.value.replace(/[.,;]/g, ":"); return; }
+  if (t.dataset && t.dataset.pace != null && !kmh() && /[.,;]/.test(t.value)) { t.value = t.value.replace(/[.,;]/g, ":"); return; }
   if (t.classList && t.classList.contains("ivrest") && /[.,;]/.test(t.value)) { t.value = t.value.replace(/[.,;]/g, ":"); return; }
   if (!live) return;
   if (t.dataset.lf) {

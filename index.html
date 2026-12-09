@@ -702,6 +702,19 @@ const paceUnitStr = () => kmh() ? "km/h" : "/km";
 const paceVals = b => (b.pace || []).slice(0, b.reps || 1).filter(x => x > 0);
 const avgPace = ps => ps.length ? Math.round(ps.reduce((a, x) => a + x, 0) / ps.length) : null;
 const allPaces = bl => (bl || []).flatMap(paceVals);
+/* last logged paces for an interval block with the same work (distance or time), from an earlier day */
+function lastPaces(b, beforeTs, skipId) {
+  let best = null;
+  Object.keys(Store.docs).filter(k => k.startsWith("wk-")).forEach(k => {
+    const mon = parseYmd(k.slice(3)); ((Store.raw(k) || {}).items || []).forEach(i => {
+      if (i.type !== "interval" || i.id === skipId) return;
+      const ts = addDays(mon, i.day || 0).getTime(); if (ts >= beforeTs || (best && ts <= best.at)) return;
+      const m = (i.blocks || []).find(x => (b.m ? x.m === b.m : b.sec && x.sec === b.sec) && paceVals(x).length);
+      if (m) best = { at: ts, pace: (m.pace || []).slice(0, m.reps || 1) };
+    });
+  });
+  return best;
+}
 const noPace = bl => (bl || []).map(b => { const c = Object.assign({}, b); delete c.pace; return c; });
 const RUN_QUICK = [
   { name: "4×1000 m", blocks: [{ reps: 4, m: 1000, rest: 120 }] },
@@ -1696,11 +1709,12 @@ function refreshDetail(first) {
     if (it.duration) kv.push(`<div><b>${it.duration}</b><span>Minutes</span></div>`);
     if (!it.distance && blocksKm(bl)) kv.push(`<div><b>${fmtKg(Math.round(blocksKm(bl) * 100) / 100)}</b><span>km of intervals</span></div>`);
     if (bl.length && it.type === "interval") body += `<div class="row" style="align-items:center"><span class="eyebrow grow">Intervals · ${kmh() ? "speed" : "pace"} per rep${allPaces(bl).length ? ` · avg ${paceShow(avgPace(allPaces(bl)))}${kmh() ? " km/h" : "/km"}` : ""}</span><div class="chips"><button class="chip${kmh() ? "" : " on"}" data-act="paceUnit" data-u="pace">min/km</button><button class="chip${kmh() ? " on" : ""}" data-act="paceUnit" data-u="kmh">km/h</button></div></div><div class="ivlist" style="--c:${T.c}">${bl.map((b, bi) => {
-      const ps = paceVals(b), a = avgPace(ps);
+      const ps = paceVals(b), a = avgPace(ps), lp = lastPaces(b, date.getTime(), it.id);
       return `<div class="ivpb"><div class="ivph"><b>${b.reps || 1} ×</b><span class="w">${workStr(b)}</span><span class="r">${b.rest ? mmss(b.rest) + " rest" : "no rest"}</span></div>
-        <div class="ivps">${Array.from({ length: b.reps || 1 }, (_, ri) => { const v = (b.pace || [])[ri]; return `<label class="ivp"><span>${ri + 1}</span><input class="inp" type="text" inputmode="decimal" autocomplete="off" data-pace="${bi}" data-rep="${ri}" value="${v ? paceShow(v) : ""}" placeholder="–"><small>${v && b.m ? mmss(Math.round(v * b.m / 1000)) : paceUnitStr()}</small></label>`; }).join("")}</div>
-        ${ps.length > 1 ? `<div class="r" style="margin-top:6px">Avg ${paceShow(a)}${kmh() ? " km/h" : "/km"}${b.m ? " · " + mmss(Math.round(a * b.m / 1000)) + " per rep" : ""}</div>` : ""}</div>`;
-    }).join("")}</div><p class="hint" style="margin:0">${kmh() ? "Type speed in km/h, like 15.5." : "Type pace as min:sec per km, like 4:05."} The small number under each box is the rep time.</p>`;
+        <div class="ivps">${Array.from({ length: b.reps || 1 }, (_, ri) => { const v = (b.pace || [])[ri]; return `<label class="ivp"><span>${ri + 1}</span><input class="inp" type="text" inputmode="decimal" autocomplete="off" data-pace="${bi}" data-rep="${ri}" value="${v ? paceShow(v) : ""}" placeholder="${lp && lp.pace[ri] ? paceShow(lp.pace[ri]) : "–"}"><small>${v && b.m ? mmss(Math.round(v * b.m / 1000)) : paceUnitStr()}</small></label>`; }).join("")}</div>
+        ${ps.length > 1 ? `<div class="r" style="margin-top:6px">Avg ${paceShow(a)}${kmh() ? " km/h" : "/km"}${b.m ? " · " + mmss(Math.round(a * b.m / 1000)) + " per rep" : ""}</div>` : ""}
+        ${lp ? `<div class="r" style="margin-top:6px">Last time (${esc(shortDate(lp.at))}): ${lp.pace.map(x => x ? paceShow(x) : "–").join(" · ")}${kmh() ? " km/h" : ""}</div>` : ""}</div>`;
+    }).join("")}</div><p class="hint" style="margin:0">${kmh() ? "Type speed in km/h, like 15.5." : "Type pace as min:sec per km, like 4:05."} The small number under each box is the rep time.${bl.some(b => lastPaces(b, date.getTime(), it.id)) ? " Grey numbers are from last time." : ""}</p>`;
     else if (bl.length) body += `<span class="eyebrow">Intervals</span><div class="ivlist">${bl.map(b => `<div><b>${b.reps || 1} ×</b><span class="w">${workStr(b)}</span><span class="r">${b.rest ? mmss(b.rest) + " rest" : "no rest"}</span></div>`).join("")}</div>`;
     if (it.distance) kv.push(`<div><b>${fmtKg(it.distance)}</b><span>${(TYPES[it.type] || {}).unit || "km"}</span></div>`);
     const mmssPace = pace => `${Math.floor(pace)}:${pad(Math.round(pace % 1 * 60) % 60)}`;
